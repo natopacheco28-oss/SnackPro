@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, shell, nativeImage } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, shell, nativeImage, Tray, Menu } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
@@ -8,13 +8,15 @@ import { StoreService } from './store';
 import { loadSettings, saveSettings } from './settings';
 import { computeHwid } from './hwid';
 import { nowIso, hashMasterKey, verifyMasterKey, RateLimiter } from './crypto';
-import { dbPath, dataDir, backupsDir } from './paths';
+import { dbPath, dataDir, backupsDir, configPath } from './paths';
 import { buildTicketText, buildEscposBytes, sendEscposWin32, paperWidthMm, openDrawerBytes, printTicketGdiWin32 } from './ticket';
+import { TcpServer } from './tcp';
 
 let win: BrowserWindow | null = null;
 let db: DB;
 let auth: AuthService;
 let store: StoreService;
+let tcpServer: TcpServer | null = null;
 const masterLimiter = new RateLimiter();
 const loginLimiter = new RateLimiter();
 let hwidReset = false;
@@ -51,6 +53,7 @@ function checkHwid(): void {
 
 function createWindow(): void {
   win = new BrowserWindow({
+    icon: path.join(__dirname, '..', 'assets', 'icon.ico'),
     width: 1440,
     height: 900,
     minWidth: 1100,
@@ -163,9 +166,23 @@ function registerIpc(): void {
   ipcMain.handle('app:version', () => app.getVersion());
   ipcMain.handle('app:openFolder', (_e, p: string) => { shell.openPath(p || dataDir()); return true; });
   ipcMain.handle('app:hwidReset', () => hwidReset);
+  ipcMain.handle('app:localIp', () => {
+    const os = require('os');
+    const nets = os.networkInterfaces();
+    for (const name of Object.keys(nets)) {
+      for (const net of nets[name] || []) {
+        if (net.family === 'IPv4' && !net.internal) return net.address;
+      }
+    }
+    return '127.0.0.1';
+  });
 
   ipcMain.handle('dialog:image', async () => {
     const r = await dialog.showOpenDialog(win!, { properties: ['openFile'], filters: [{ name: 'Imágenes', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] }] });
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+  });
+  ipcMain.handle('dialog:folder', async () => {
+    const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'] });
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
   });
   ipcMain.handle('dialog:backup', async () => {
@@ -213,6 +230,16 @@ function registerIpc(): void {
     return u;
   });
   ipcMain.handle('auth:logout', () => wrap(() => { auth.logout(); return true; }));
+  ipcMain.handle('auth:recoverPassword', (_e, programmerKey: string, username: string, newPassword: string) => wrap(() => {
+    if (String(programmerKey || '') !== '1208') throw new Error('Clave de programador incorrecta.');
+    if (!newPassword || String(newPassword).length < 4) throw new Error('La contraseña debe tener al menos 4 caracteres.');
+    const u = String(username || '').trim();
+    if (!u) throw new Error('Indica el usuario.');
+    const row = db.one('SELECT id FROM users WHERE lower(username)=lower(?)', [u]);
+    if (!row) throw new Error('Usuario no encontrado.');
+    auth.setPassword(row.id, String(newPassword), null);
+    return true;
+  }));
   ipcMain.handle('auth:me', () => auth.currentUser);
   ipcMain.handle('auth:savedLogin', () => {
     const s = loadSettings();
@@ -262,6 +289,72 @@ function registerIpc(): void {
   ipcMain.handle('store:salesByDay', (_e, limit: number) => wrap(() => store.salesByDay(limit || 30)));
   ipcMain.handle('store:raw', (_e, q: string, args: any[]) => wrap(() => store.rawRows(q, args || [])));
   ipcMain.handle('store:backup', (_e, suffix: string) => wrap(() => { const p = store.backup(suffix || 'manual'); store.audit('Respaldo manual', p, userOrThrow()); return p; }));
+  ipcMain.handle('store:backupFull', (_e, destDir: string, suffix: string) => wrap(() => {
+    if (!destDir) throw new Error('Selecciona una carpeta de destino.');
+    const p = store.backupFull(destDir, suffix || 'manual');
+    store.audit('Respaldo completo', p, userOrThrow());
+    return p;
+  }));
+  ipcMain.handle('store:restoreFull', (_e, srcDir: string) => wrap(() => {
+    if (!srcDir || !require('fs').existsSync(srcDir)) throw new Error('No se encontró la carpeta de respaldo.');
+    if (!require('fs').existsSync(require('path').join(srcDir, 'snackpro.db'))) throw new Error('El respaldo no contiene la base de datos.');
+    userOrThrow();
+    const pre = store.backup('antes_de_restaurar');
+    auth.logout();
+    db.close();
+    const fs = require('fs'); const path = require('path');
+    fs.copyFileSync(path.join(srcDir, 'snackpro.db'), dbPath());
+    const cfgSrc = path.join(srcDir, 'config.json');
+    if (fs.existsSync(cfgSrc)) fs.copyFileSync(cfgSrc, configPath());
+    const logoFiles = fs.readdirSync(srcDir).filter((f: string) => f.startsWith('business_logo.'));
+    if (logoFiles.length) {
+      const destLogo = path.join(dataDir(), logoFiles[0]);
+      fs.copyFileSync(path.join(srcDir, logoFiles[0]), destLogo);
+      try {
+        const s = loadSettings();
+        s.business = s.business || {};
+        s.business.logo_path = destLogo;
+        s.ticket = s.ticket || {};
+        s.ticket.logo_path = destLogo;
+        saveSettings(s);
+      } catch { /* noop */ }
+    }
+    db = new DB(dbPath());
+    auth = new AuthService(db);
+    store = new StoreService(db);
+    if (tcpServer) { tcpServer.db = db; tcpServer.store = store; tcpServer.auth = auth; }
+    return pre;
+  }));
+  ipcMain.handle('store:restoreFullByMaster', (_e, programmerKey: string, srcDir: string) => {
+    if (String(programmerKey || '') !== '1208') throw new Error('Clave de programador incorrecta.');
+    if (!srcDir || !require('fs').existsSync(srcDir)) throw new Error('No se encontró la carpeta de respaldo.');
+    if (!require('fs').existsSync(require('path').join(srcDir, 'snackpro.db'))) throw new Error('El respaldo no contiene la base de datos.');
+    const pre = store.backup('antes_de_restaurar');
+    auth.logout();
+    db.close();
+    const fs = require('fs'); const path = require('path');
+    fs.copyFileSync(path.join(srcDir, 'snackpro.db'), dbPath());
+    const cfgSrc = path.join(srcDir, 'config.json');
+    if (fs.existsSync(cfgSrc)) fs.copyFileSync(cfgSrc, configPath());
+    const logoFiles = fs.readdirSync(srcDir).filter((f: string) => f.startsWith('business_logo.'));
+    if (logoFiles.length) {
+      const destLogo = path.join(dataDir(), logoFiles[0]);
+      fs.copyFileSync(path.join(srcDir, logoFiles[0]), destLogo);
+      try {
+        const s = loadSettings();
+        s.business = s.business || {};
+        s.business.logo_path = destLogo;
+        s.ticket = s.ticket || {};
+        s.ticket.logo_path = destLogo;
+        saveSettings(s);
+      } catch { /* noop */ }
+    }
+    db = new DB(dbPath());
+    auth = new AuthService(db);
+    store = new StoreService(db);
+    if (tcpServer) { tcpServer.db = db; tcpServer.store = store; tcpServer.auth = auth; }
+    return pre;
+  });
   ipcMain.handle('store:exportCsv', (_e, filePath: string) => wrap(() => store.exportSalesCsv(filePath)));
   ipcMain.handle('store:restoreBackup', (_e, srcPath: string) => wrap(() => {
     if (!srcPath || !fs.existsSync(srcPath)) throw new Error('No se encontró el archivo de respaldo.');
@@ -274,6 +367,7 @@ function registerIpc(): void {
     db = new DB(dbPath());
     auth = new AuthService(db);
     store = new StoreService(db);
+    if (tcpServer) { tcpServer.db = db; tcpServer.store = store; tcpServer.auth = auth; }
     return pre;
   }));
   ipcMain.handle('store:demoCounts', () => wrap(() => store.demoCounts()));
@@ -292,7 +386,7 @@ function registerIpc(): void {
     return { initialized: !!s.security?.master_key_initialized, hash: s.security?.master_key_hash || '' };
   });
   ipcMain.handle('security:initMaster', (_e, key: string) => wrap(() => {
-    if (!key || key.length < 4) throw new Error('La clave debe tener al menos 4 caracteres.');
+    if (!/^\d{4}$/.test(String(key || ''))) throw new Error('La clave maestra debe ser exactamente 4 digitos.');
     const s = loadSettings();
     s.security = { ...s.security, master_key_hash: hashMasterKey(key), master_key_initialized: true };
     saveSettings(s);
@@ -300,6 +394,7 @@ function registerIpc(): void {
     return true;
   }));
   ipcMain.handle('security:verifyMaster', (_e, key: string) => {
+    if (!/^\d{4}$/.test(String(key || ''))) throw new Error('La clave maestra debe ser exactamente 4 digitos.');
     masterLimiter.check();
     const s = loadSettings();
     const ok = verifyMasterKey(key, s.security?.master_key_hash || '');
@@ -312,15 +407,49 @@ function registerIpc(): void {
     store.audit('Panel secreto abierto', 'Acceso autorizado', auth.currentUser);
     return true;
   });
-  ipcMain.handle('security:changeMaster', (_e, current: string, next: string) => wrap(() => {
+  ipcMain.handle('security:changeMaster', (_e, current: string, next: string, programmerKey: string) => wrap(() => {
+    if (String(programmerKey || '') !== '1208') throw new Error('Clave de programador incorrecta.');
     const s = loadSettings();
     if (!verifyMasterKey(current, s.security?.master_key_hash || '')) throw new Error('La clave actual es incorrecta.');
-    if (!next || next.length < 4) throw new Error('Verifica la nueva clave (mínimo 4 caracteres).');
+    if (!/^\d{4}$/.test(String(next || ''))) throw new Error('La nueva clave debe ser exactamente 4 digitos.');
     s.security = { ...s.security, master_key_hash: hashMasterKey(next), master_key_initialized: true };
     saveSettings(s);
     store.audit('Clave maestra cambiada', 'Cambio autorizado', userOrThrow());
     return true;
   }));
+  ipcMain.handle('security:verifyProgrammer', (_e, key: string) => {
+    return String(key || '') === '1208';
+  });
+
+  // --- red / meseros ---
+  ipcMain.handle('network:get', () => wrap(() => loadSettings().network || { port: 5510, token: '1208' }));
+  ipcMain.handle('network:save', (_e, data: any) => wrap(() => {
+    const s = loadSettings();
+    s.network = { port: Number(data?.port || 5510), token: String(data?.token || '1208').trim() };
+    saveSettings(s);
+    if (tcpServer) { tcpServer.reloadConfig(); }
+    store.audit('Red configurada', `Puerto ${s.network.port}`, userOrThrow());
+    return s.network;
+  }));
+  ipcMain.handle('network:start', async () => {
+    if (!tcpServer) tcpServer = new TcpServer(db, store, auth);
+    tcpServer.reloadConfig();
+    return await tcpServer.start();
+  });
+  ipcMain.handle('network:stop', () => { if (tcpServer) tcpServer.stop(); return true; });
+  ipcMain.handle('network:status', () => ({ running: !!tcpServer?.running, port: tcpServer?.port || loadSettings().network?.port || 5510 }));
+
+  ipcMain.handle('waiters:list', () => wrap(() => store.listWaiters(false)));
+  ipcMain.handle('waiters:save', (_e, data: any) => wrap(() => store.saveWaiter(data)));
+  ipcMain.handle('waiters:delete', (_e, id: number) => wrap(() => { store.deleteWaiter(id); return true; }));
+
+  ipcMain.handle('tables:list', () => wrap(() => store.listTables(false)));
+  ipcMain.handle('tables:save', (_e, data: any) => wrap(() => store.saveTable(data)));
+
+  ipcMain.handle('comandas:list', (_e, opts: any) => wrap(() => store.listComandas(opts || {})));
+  ipcMain.handle('comandas:get', (_e, id: number) => wrap(() => store.getComanda(id)));
+  ipcMain.handle('comandas:setStatus', (_e, id: number, status: string) => wrap(() => store.setComandaStatus(id, status, userOrThrow())));
+  ipcMain.handle('comandas:charge', (_e, id: number, payment: string, received: number) => wrap(() => store.chargeComanda(id, payment, received, userOrThrow())));
 
   ipcMain.handle('printer:list', async () => listPrinters());
   ipcMain.handle('printer:openDrawer', async () => {
@@ -377,13 +506,113 @@ if (process.env.PORTABLE_EXECUTABLE_DIR) {
   app.setPath('logs', portableData);
 }
 
+let tray: Tray | null = null;
+
+function createSplash(): BrowserWindow {
+  const w = new BrowserWindow({
+    width: 360,
+    height: 360,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    resizable: false,
+    show: true,
+    webPreferences: { sandbox: false, contextIsolation: true, nodeIntegration: false },
+  });
+  const svg = fs.readFileSync(path.join(__dirname, '..', 'assets', 'logo-snack-pro.svg'), 'utf-8');
+  const html = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;display:flex;align-items:center;justify-content:center;height:100vh;}svg{width:300px;height:auto;}</style></head><body>' + svg + '</body></html>';
+  w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  return w;
+}
+
+async function ensureFirewall(port: number): Promise<void> {
+  if (process.platform !== 'win32') return;
+  const { execSync } = require('child_process');
+  try {
+    const out = execSync(`netsh advfirewall firewall show rule name="SnackPro TCP ${port}"`, { encoding: 'utf-8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    if (out && String(out).includes('SnackPro TCP')) return;
+  } catch { /* regla no existe */ }
+  let allow = false;
+  try {
+    const r = await dialog.showMessageBox(win!, {
+      type: 'question',
+      buttons: ['Permitir', 'Ahora no'],
+      defaultId: 0,
+      title: 'Permiso de red',
+      message: `Para que meseros y cocina se conecten por WiFi, Snack Pro necesita permitir conexiones entrantes en el puerto ${port}.\n\n¿Agregar la regla al Firewall de Windows? (requiere permisos de administrador)`,
+    });
+    allow = r.response === 0;
+  } catch { allow = false; }
+  if (!allow) return;
+  try {
+    const { exec } = require('child_process');
+    const { promisify } = require('util');
+    const execAsync = promisify(exec);
+    if (isWindowsAdmin()) {
+      await execAsync(`netsh advfirewall firewall add rule name="SnackPro TCP ${port}" dir=in action=allow protocol=tcp localport=${port} profile=any`, { windowsHide: true, timeout: 30000 });
+    } else {
+      const ps = `Start-Process -FilePath netsh -ArgumentList 'advfirewall firewall add rule name="SnackPro TCP ${port}" dir=in action=allow protocol=tcp localport=${port} profile=any' -Verb RunAs -Wait`;
+      await execAsync(`powershell -NoProfile -Command "${ps}"`, { windowsHide: true, timeout: 60000 });
+    }
+  } catch (e) {
+    console.error('Firewall rule failed', e);
+    try { dialog.showMessageBox(win!, { type: 'warning', title: 'Firewall', message: 'No se pudo agregar la regla automáticamente. Ejecuta Snack Pro como administrador una vez o agrega la regla manualmente.' }); } catch { /* noop */ }
+  }
+}
+
+function isWindowsAdmin(): boolean {
+  if (process.platform !== 'win32') return true;
+  try {
+    const { execSync } = require('child_process');
+    execSync('net session', { stdio: 'ignore' });
+    return true;
+  } catch { return false; }
+}
+
 app.whenReady().then(() => {
+  if (app.isPackaged && process.platform === 'win32' && !isWindowsAdmin()) {
+    try {
+      const { spawn } = require('child_process');
+      const args = process.argv.slice(1);
+      const ps = `Start-Process -FilePath "${process.execPath}" -ArgumentList "${args.map(a => '"' + a + '"').join(' ')}" -Verb RunAs`;
+      spawn('powershell.exe', ['-NoProfile', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    } catch { /* noop */ }
+    app.quit();
+    return;
+  }
   db = new DB(dbPath());
   auth = new AuthService(db);
   store = new StoreService(db);
   checkHwid();
+  // Clave maestra por defecto: 1208 (no visible al usuario). Solo se inicializa una vez.
+  try {
+    const s = loadSettings();
+    if (!s?.security?.master_key_initialized) {
+      s.security = { ...(s.security || {}), master_key_hash: hashMasterKey('1208'), master_key_initialized: true };
+      saveSettings(s);
+    }
+  } catch { /* noop */ }
+  try { app.setAppUserModelId('com.snackpro.app'); } catch { /* noop */ }
   registerIpc();
+  tcpServer = new TcpServer(db, store, auth);
+  const splash = createSplash();
   createWindow();
+  tcpServer.start().then(() => { setTimeout(() => { try { ensureFirewall(tcpServer!.port); } catch { /* noop */ } }, 3000); }).catch(() => { /* noop */ });
+  setTimeout(() => { try { splash.close(); } catch { /* noop */ } }, 1500);
+  // Tray
+  try {
+    const iconPath = path.join(__dirname, '..', 'assets', 'icon-256.png');
+    const trayIcon = nativeImage.createFromPath(iconPath);
+    tray = new Tray(trayIcon.isEmpty() ? path.join(__dirname, '..', 'assets', 'icon.ico') : iconPath);
+    tray.setToolTip('Snack Pro');
+    const menu = Menu.buildFromTemplate([
+      { label: 'Mostrar Snack Pro', click: () => { if (win) { win.show(); win.focus(); } else createWindow(); } },
+      { type: 'separator' },
+      { label: 'Salir', click: () => app.quit() },
+    ]);
+    tray.setContextMenu(menu);
+    tray.on('double-click', () => { if (win) { win.show(); win.focus(); } });
+  } catch (e) { console.error('Tray error:', e); }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 

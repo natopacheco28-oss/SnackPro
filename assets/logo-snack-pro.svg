@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 320" width="1024" height="320">
+  <defs>
+    <linearGradient id="lBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF9E42" />
+      <stop offset="100%" stop-color="#FF5A2B" />
+    </linearGradient>
+    <linearGradient id="lGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE57F" />
+      <stop offset="100%" stop-color="#FF9800" />
+    </linearGradient>
+    <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FF5E22" />
+      <stop offset="100%" stop-color="#FF2B5E" />
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(48, 38) scale(0.48)">
+    <rect x="28" y="28" width="456" height="456" rx="112" fill="url(#lBgGrad)" />
+    <path d="M124 186 L110 178 L124 170 L132 156 L140 170 L154 178 L140 186 L132 200 Z" fill="#FFE082" opacity="0.85" />
+    <path d="M380 220 L370 214 L380 208 L386 198 L392 208 L402 214 L392 220 L386 230 Z" fill="#FFE082" opacity="0.85" />
+    <path d="M164 212 L202 144 C205 138, 214 136, 220 140 L236 148 C242 152, 244 160, 240 166 L202 234 Z" fill="url(#lGold)" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <path d="M216 200 L242 120 C244 114, 252 110, 259 113 L274 118 C281 120, 285 128, 283 135 L254 220 Z" fill="url(#lGold)" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <path d="M246 220 L280 114 C283 106, 292 102, 300 105 L318 111 C326 114, 330 123, 327 131 L290 230 Z" fill="url(#lGold)" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <path d="M284 214 L334 148 C339 142, 348 141, 354 146 L368 156 C374 161, 375 170, 370 176 L318 240 Z" fill="url(#lGold)" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <polygon points="144 218, 252 238, 354 214, 272 268, 154 246" fill="#1A0736" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <path d="M154 246 L254 268 L254 374 L170 338 Z" fill="#FF8A3D" stroke="#200B3B" stroke-width="10" stroke-linejoin="round" />
+    <path d="M254 268 L354 214 L340 310 L254 374 Z" fill="#4D1F82" stroke="#200B3B" stroke-width="10" stroke-linejoin="round" />
+    <polygon points="154 246, 122 216, 186 196, 204 220" fill="#FF8A3D" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <polygon points="204 220, 254 268, 192 278, 154 246" fill="#FFA726" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <polygon points="272 268, 354 214, 374 242, 318 266" fill="#5E299C" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <polygon points="254 268, 318 266, 354 214, 288 248" fill="#7B3AB8" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <g transform="translate(262, 304)">
+      <path d="M42 0 L54 28 L84 32 L62 54 L68 84 L42 70 L16 84 L22 54 L0 32 L30 28 Z" fill="#200B3B" stroke="#200B3B" stroke-width="12" stroke-linejoin="round" />
+      <path d="M42 0 L54 28 L84 32 L62 54 L68 84 L42 70 L16 84 L22 54 L0 32 L30 28 Z" fill="url(#lGold)" stroke="#200B3B" stroke-width="6" stroke-linejoin="round" />
+      <path d="M33 34 L39 40 L52 27" fill="none" stroke="#200B3B" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="42" y="58" font-family="Segoe UI, Arial Black, sans-serif" font-size="14" font-weight="900" fill="#200B3B" text-anchor="middle">PRO</text>
+    </g>
+  </g>
+
+  <g transform="translate(320, 152)">
+    <text x="0" y="0" font-family="'Segoe UI', Inter, system-ui, sans-serif" font-size="94" font-weight="900" fill="#1F1938" letter-spacing="-1">SNACK</text>
+    <text x="0" y="76" font-family="'Segoe UI', Inter, system-ui, sans-serif" font-size="82" font-weight="800" fill="#1F1938" letter-spacing="-1">PRO</text>
+    <g transform="translate(225, 10)">
+      <rect x="0" y="0" width="114" height="52" rx="14" fill="url(#badgeGrad)" />
+      <text x="57" y="36" font-family="'Segoe UI', Arial Black, sans-serif" font-size="28" font-weight="900" fill="#FFFFFF" text-anchor="middle" letter-spacing="1">PRO</text>
+    </g>
+    <text x="4" y="116" font-family="'Segoe UI', Inter, system-ui, sans-serif" font-size="20" font-weight="700" fill="#6A6385" letter-spacing="6">SOFTWARE</text>
+  </g>
+</svg>

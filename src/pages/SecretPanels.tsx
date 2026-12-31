@@ -16,7 +16,7 @@ function PromptModal({ title, label, onClose, onSubmit, danger }: any) {
         <input autoFocus type="password" className={inputCls} value={value} onChange={e => setValue(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') submit(); }} />
       </Field>
-      {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold break-words whitespace-pre-line text-[#B91C1C]">{err}</div>}
+      {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold break-words whitespace-pre-line text-status-error">{err}</div>}
       <div className="mt-5 flex justify-end gap-2">
         <Btn variant="secondary" onClick={onClose}>Cancelar</Btn>
         <Btn variant={danger ? 'danger' : 'success'} onClick={submit}>Continuar</Btn>
@@ -33,7 +33,7 @@ export function MasterKeyPrompt({ mode, onClose, onOk }: { mode: 'init' | 'enter
 
   async function submitInit() {
     setErr('');
-    if (!p1 || p1.length < 4) { setErr('La clave debe tener al menos 4 caracteres.'); return; }
+    if (!/^\d{4}$/.test(p1)) { setErr('La clave maestra debe ser exactamente 4 digitos.'); return; }
     if (p1 !== p2) { setErr('Las claves no coinciden.'); return; }
     setBusy(true);
     try { await invoke('security:initMaster', p1); onOk(); }
@@ -41,7 +41,9 @@ export function MasterKeyPrompt({ mode, onClose, onOk }: { mode: 'init' | 'enter
     finally { setBusy(false); }
   }
   async function submitEnter() {
-    setErr(''); setBusy(true);
+    setErr('');
+    if (!/^\d{4}$/.test(p1)) { setErr('La clave maestra debe ser exactamente 4 digitos.'); return; }
+    setBusy(true);
     try { await invoke('security:verifyMaster', p1); onOk(); }
     catch (e: any) { setErr(String(e?.message || e)); }
     finally { setBusy(false); }
@@ -50,12 +52,12 @@ export function MasterKeyPrompt({ mode, onClose, onOk }: { mode: 'init' | 'enter
   if (mode === 'init') {
     return (
       <Modal title="Configurar clave maestra" onClose={onClose}>
-        <p className="mb-3 text-[13px] font-semibold text-[#64748B]">Crea la clave maestra. Se pedirá para acceder al panel interno y activar modo de edición.</p>
+        <p className="mb-3 text-[13px] font-semibold text-secondary">Crea la clave maestra. Se pedirá para acceder al panel interno y activar modo de edición.</p>
         <div className="grid gap-3">
-          <Field label="Nueva clave maestra"><input autoFocus type="password" className={inputCls} value={p1} onChange={e => setP1(e.target.value)} /></Field>
-          <Field label="Confirmar clave"><input type="password" className={inputCls} value={p2} onChange={e => setP2(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') submitInit(); }} /></Field>
+          <Field label="Nueva clave maestra"><input autoFocus type="password" inputMode="numeric" maxLength={4} pattern="[0-9]{4}" className={inputCls} value={p1} onChange={e => setP1(e.target.value.replace(/\D/g, "").slice(0, 4))} /></Field>
+          <Field label="Confirmar clave"><input type="password" inputMode="numeric" maxLength={4} pattern="[0-9]{4}" className={inputCls} value={p2} onChange={e => setP2(e.target.value.replace(/\D/g, "").slice(0, 4))} onKeyDown={e => { if (e.key === 'Enter') submitInit(); }} /></Field>
         </div>
-        {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{err}</div>}
+        {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold text-status-error">{err}</div>}
         <div className="mt-5 flex justify-end gap-2"><Btn variant="secondary" onClick={onClose}>Cancelar</Btn><Btn variant="success" disabled={busy} onClick={submitInit}>{busy ? 'Guardando...' : 'Guardar'}</Btn></div>
       </Modal>
     );
@@ -63,9 +65,9 @@ export function MasterKeyPrompt({ mode, onClose, onOk }: { mode: 'init' | 'enter
   return (
     <Modal title="Panel interno" onClose={onClose}>
       <div className="grid gap-3">
-        <Field label="Ingresa la clave maestra:"><input autoFocus type="password" className={inputCls} value={p1} onChange={e => setP1(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') submitEnter(); }} /></Field>
+        <Field label="Ingresa la clave maestra:"><input autoFocus type="password" inputMode="numeric" maxLength={4} pattern="[0-9]{4}" className={inputCls} value={p1} onChange={e => setP1(e.target.value.replace(/\D/g, "").slice(0, 4))} onKeyDown={e => { if (e.key === 'Enter') submitEnter(); }} /></Field>
       </div>
-      {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold whitespace-pre-line text-[#B91C1C]">{err}</div>}
+      {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold whitespace-pre-line text-status-error">{err}</div>}
       <div className="mt-5 flex justify-end gap-2"><Btn variant="secondary" onClick={onClose}>Cancelar</Btn><Btn variant="success" disabled={busy} onClick={submitEnter}>{busy ? 'Verificando...' : 'Entrar'}</Btn></div>
     </Modal>
   );
@@ -76,6 +78,7 @@ export function SecretPanel({ user, editMode, onToggleEdit, onClose, onOpenUsers
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
   const [next2, setNext2] = useState('');
+  const [prog, setProg] = useState('');
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('Cargando...');
   const [hwState, setHwState] = useState<any>(null);
@@ -104,8 +107,10 @@ export function SecretPanel({ user, editMode, onToggleEdit, onClose, onOpenUsers
 
   async function submitChange() {
     setErr('');
-    if (next.length < 4 || next !== next2) { setErr('Verifica la nueva clave (mínimo 4 caracteres y confirmación igual).'); return; }
-    try { await invoke('security:changeMaster', cur, next); window.alert('Clave maestra actualizada.'); setChangeOpen(false); }
+    if (!/^\d{4}$/.test(cur)) { setErr('La clave actual debe ser 4 dígitos.'); return; }
+    if (!/^\d{4}$/.test(next)) { setErr('La nueva clave debe ser 4 dígitos.'); return; }
+    if (next !== next2) { setErr('Las claves no coinciden.'); return; }
+    try { await invoke('security:changeMaster', cur, next, prog); window.alert('Clave maestra actualizada.'); setChangeOpen(false); }
     catch (e: any) { setErr(String(e?.message || e)); }
   }
 
@@ -152,44 +157,44 @@ export function SecretPanel({ user, editMode, onToggleEdit, onClose, onOpenUsers
   return (
     <Modal title="Panel interno" onClose={onClose} wide>
       <div className="mb-4">
-        <h3 className="text-xl font-black text-[#0F1E33]">Herramientas internas</h3>
-        <p className="text-[13px] font-semibold text-[#64748B]">Acciones protegidas por clave maestra.</p>
+        <h3 className="text-xl font-black text-primary">Herramientas internas</h3>
+        <p className="text-[13px] font-semibold text-secondary">Acciones protegidas por clave maestra.</p>
       </div>
       <Card className="p-5">
         <div className="grid gap-3">
-          <Btn size="lg" icon={<Wrench size={16} />} onClick={() => { onToggleEdit(); onClose(); }}>{editMode ? 'Desactivar modo de edición' : 'Activar / desactivar modo de edición'}</Btn>
           <Btn variant="secondary" size="lg" icon={<KeyRound size={16} />} onClick={() => setChangeOpen(true)}>Cambiar clave maestra</Btn>
           <Btn size="lg" icon={<FlaskConical size={16} />} disabled={demoBusy} onClick={doSeedDemo}>Cargar datos de prueba (demo)</Btn>
           <Btn variant="secondary" size="lg" icon={<Eraser size={16} />} disabled={demoBusy} onClick={doClearDemo}>Borrar solo datos de prueba</Btn>
           <Btn variant="danger" size="lg" icon={<RotateCcw size={16} />} onClick={doReset}>Restablecer datos comerciales (dejar limpio para entrega)</Btn>
           {demo && (demo.products > 0 || demo.sales > 0) && (
-            <div className="rounded-xl border border-[#F2D78A] bg-[#FFF7DB] px-3 py-2 text-[13px] font-bold text-[#9A6700]">Datos de prueba activos: {demo.products} productos, {demo.sales} ventas, {demo.purchases} compras. Usa «Borrar solo datos de prueba» para quitarlos.</div>
+            <div className="rounded-xl border border-warning bg-warning-muted px-3 py-2 text-[13px] font-bold text-status-warning">Datos de prueba activos: {demo.products} productos, {demo.sales} ventas, {demo.purchases} compras. Usa «Borrar solo datos de prueba» para quitarlos.</div>
           )}
           <div>
-            <span className="mb-1 block text-[13px] font-bold text-[#334155]">Información</span>
-            <pre className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 font-mono text-xs whitespace-pre-wrap text-[#334155]">{info}{hwState ? '' : ''}</pre>
+            <span className="mb-1 block text-[13px] font-bold text-primary">Información</span>
+            <pre className="rounded-xl border border-border bg-muted p-3 font-mono text-xs whitespace-pre-wrap text-primary">{info}{hwState ? '' : ''}</pre>
           </div>
         </div>
       </Card>
       {changeOpen && (
         <Modal title="Cambiar clave maestra" onClose={() => setChangeOpen(false)}>
           <div className="grid gap-3">
-            <Field label="Clave actual"><input type="password" className={inputCls} value={cur} onChange={e => setCur(e.target.value)} /></Field>
-            <Field label="Nueva clave"><input type="password" className={inputCls} value={next} onChange={e => setNext(e.target.value)} /></Field>
-            <Field label="Confirmar nueva clave"><input type="password" className={inputCls} value={next2} onChange={e => setNext2(e.target.value)} /></Field>
+            <Field label="Clave actual"><input type="password" inputMode="numeric" maxLength={4} pattern="[0-9]{4}" className={inputCls} value={cur} onChange={e => setCur(e.target.value.replace(/\D/g, "").slice(0, 4))} /></Field>
+            <Field label="Nueva clave"><input type="password" inputMode="numeric" maxLength={4} pattern="[0-9]{4}" className={inputCls} value={next} onChange={e => setNext(e.target.value.replace(/\D/g, "").slice(0, 4))} /></Field>
+            <Field label="Confirmar nueva clave"><input type="password" inputMode="numeric" maxLength={4} pattern="[0-9]{4}" className={inputCls} value={next2} onChange={e => setNext2(e.target.value.replace(/\D/g, "").slice(0, 4))} /></Field>
+            <Field label="Clave de programador"><input type="password" className={inputCls} value={prog} onChange={e => setProg(e.target.value)} /></Field>
           </div>
-          {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{err}</div>}
+          {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold text-status-error">{err}</div>}
           <div className="mt-5 flex justify-end gap-2"><Btn variant="secondary" onClick={() => setChangeOpen(false)}>Cancelar</Btn><Btn variant="success" onClick={submitChange}>Guardar</Btn></div>
         </Modal>
       )}
       {resetOpen && (
         <Modal title="Confirmar restablecimiento" onClose={() => setResetOpen(false)}>
-          <p className="mb-3 text-[13px] font-semibold text-[#475569]">Se borrarán los datos comerciales y se conservará la cuenta de administrador. Se crea un respaldo antes de borrar.</p>
+          <p className="mb-3 text-[13px] font-semibold text-primary">Se borrarán los datos comerciales y se conservará la cuenta de administrador. Se crea un respaldo antes de borrar.</p>
           <Field label="Escribe RESTABLECER para confirmar">
             <input autoFocus className={inputCls} value={resetText} onChange={e => setResetText(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') confirmReset(); }} />
           </Field>
-          {resetErr && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{resetErr}</div>}
+          {resetErr && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold text-status-error">{resetErr}</div>}
           <div className="mt-5 flex justify-end gap-2">
             <Btn variant="secondary" onClick={() => setResetOpen(false)}>Cancelar</Btn>
             <Btn variant="danger" onClick={confirmReset}>Restablecer</Btn>
@@ -225,7 +230,7 @@ export function UserAdmin({ onClose }: any) {
 
   return (
     <Modal title="Administración de usuarios" onClose={onClose} wide>
-      <p className="mb-3 text-[13px] font-semibold text-[#64748B]">Crea y administra cuentas del sistema. Esta ventana es solo para administradores.</p>
+      <p className="mb-3 text-[13px] font-semibold text-secondary">Crea y administra cuentas del sistema. Esta ventana es solo para administradores.</p>
       <div className="mb-3 flex flex-wrap gap-2">
         <Btn icon={<Plus size={16} />} onClick={() => setForm(null)}>Nuevo usuario</Btn>
         <Btn variant="secondary" icon={<Pencil size={16} />} onClick={() => selected && setForm(selected)}>Editar</Btn>
@@ -235,12 +240,12 @@ export function UserAdmin({ onClose }: any) {
       <Card className="p-3">
         <div className="max-h-[46vh] overflow-auto">
           <table className="w-full border-collapse text-left text-[13px]">
-            <thead><tr className="bg-[#0F1E33]">{['ID', 'Usuario', 'Nombre', 'Rol', 'Activo', 'Sistema'].map(h => <th key={h} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
+            <thead><tr className="bg-inverted">{['ID', 'Usuario', 'Nombre', 'Rol', 'Activo', 'Sistema'].map(h => <th key={h} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={6} className="px-3 py-8 text-center text-[#64748B]">Sin usuarios.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={6} className="px-3 py-8 text-center text-secondary">Sin usuarios.</td></tr>}
               {rows.map(r => (
                 <tr key={r.id} onClick={() => setSelectedId(r.id)} onDoubleClick={() => setForm(r)}
-                  className={`cursor-pointer border-b border-[#EDF2F7] ${r.id === selectedId ? 'bg-[#FFEDD5]' : 'bg-white hover:bg-[#F8FAFC]'}`}>
+                  className={`cursor-pointer border-b border-border ${r.id === selectedId ? 'bg-accent-muted' : 'bg-white hover:bg-tint-hover'}`}>
                   <td className="px-2 py-2">{r.id}</td><td className="px-2 py-2 font-bold">{r.username}</td>
                   <td className="max-w-[200px] truncate px-2 py-2" title={r.display_name || ''}>{r.display_name || ''}</td>
                   <td className="px-2 py-2">{roleLabel(r.role)}</td>
@@ -293,7 +298,7 @@ function UserForm({ initial, onClose, onSaved }: any) {
     <Modal title={isNew ? 'Nuevo usuario' : 'Editar usuario'} onClose={onClose}>
       <div className="grid gap-3">
         <Field label="Usuario">
-          {isNew ? <input className={inputCls} value={username} onChange={e => setUsername(e.target.value)} /> : <span className="font-bold text-[#0F1E33]">{initial.username}</span>}
+          {isNew ? <input className={inputCls} value={username} onChange={e => setUsername(e.target.value)} /> : <span className="font-bold text-primary">{initial.username}</span>}
         </Field>
         <Field label="Nombre visible"><input className={inputCls} value={name} onChange={e => setName(e.target.value)} /></Field>
         <Field label="Rol">
@@ -303,8 +308,8 @@ function UserForm({ initial, onClose, onSaved }: any) {
           </select>
         </Field>
         {!isNew && (
-          <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-[#334155]">
-            <input type="checkbox" disabled={isSystem} checked={active} onChange={e => setActive(e.target.checked)} className="h-4 w-4 accent-[#2563EB]" />
+          <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-primary">
+            <input type="checkbox" disabled={isSystem} checked={active} onChange={e => setActive(e.target.checked)} className="h-4 w-4 accent-accent" />
             Usuario activo
           </label>
         )}
@@ -315,8 +320,8 @@ function UserForm({ initial, onClose, onSaved }: any) {
           </>
         )}
       </div>
-      {isSystem && <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-[#92400E]"><ShieldAlert size={14} /> La cuenta de sistema conserva su rol y no se puede desactivar.</p>}
-      {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{err}</div>}
+      {isSystem && <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-status-warning"><ShieldAlert size={14} /> La cuenta de sistema conserva su rol y no se puede desactivar.</p>}
+      {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold text-status-error">{err}</div>}
       <div className="mt-5 flex justify-end gap-2"><Btn variant="secondary" onClick={onClose}>Cancelar</Btn><Btn variant="success" onClick={save}>Guardar</Btn></div>
     </Modal>
   );
@@ -337,7 +342,7 @@ function PasswordForm({ user, onClose }: any) {
         <Field label={`Nueva contraseña para ${user.username}`}><input type="password" className={inputCls} value={p1} onChange={e => setP1(e.target.value)} /></Field>
         <Field label="Confirmar contraseña"><input type="password" className={inputCls} value={p2} onChange={e => setP2(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') saveStep(); }} /></Field>
       </div>
-      {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{err}</div>}
+      {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold text-status-error">{err}</div>}
       <div className="mt-5 flex justify-end gap-2"><Btn variant="secondary" onClick={onClose}>Cancelar</Btn><Btn variant="success" onClick={saveStep}>Guardar</Btn></div>
     </Modal>
   );

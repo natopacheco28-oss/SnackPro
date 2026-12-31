@@ -2,8 +2,9 @@ import fs from 'fs';
 import path from 'path';
 import Database from 'better-sqlite3';
 import { DB } from './db';
-import { backupsDir } from './paths';
-import { nowIso, hashPassword } from './crypto';
+import { backupsDir, configPath, dataDir } from './paths';
+import { loadSettings } from './settings';
+import { nowIso, hashPassword, verifyPassword } from './crypto';
 
 type UserLike = { id?: number; username?: string } | null | undefined;
 
@@ -202,11 +203,12 @@ export class StoreService {
       }
       if (payment === 'Efectivo' && Number(received) < total) throw new Error('El efectivo recibido no cubre el total.');
       const change = payment === 'Efectivo' ? Math.max(0, Number(received) - total) : 0;
-      const ticket = 'SP-' + new Date().toISOString().slice(0, 10).replaceAll('-', '') + Date.now().toString();
       const sid = this.db.execute(
         'INSERT INTO sales(ticket,created_at,customer_id,user_id,subtotal,discount,tax,total,payment_method,received,change_due,status,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
-        [ticket, nowIso(), customer ?? null, user?.id ?? null, subtotal, Number(discount), tax, total, payment, Number(received), change, 'Completada', notes],
+        [null, nowIso(), customer ?? null, user?.id ?? null, subtotal, Number(discount), tax, total, payment, Number(received), change, 'Completada', notes],
       );
+      const ticket = 'SP-' + String(sid).padStart(5, '0');
+      this.db.execute('UPDATE sales SET ticket=? WHERE id=?', [ticket, sid]);
       for (const x of cart) {
         const p = this.db.one('SELECT * FROM products WHERE id=?', [x.id]);
         const line = Number(x.price) * Number(x.quantity);
@@ -523,6 +525,191 @@ export class StoreService {
     this.db.db.exec(`VACUUM INTO '${escaped}'`);
     this.audit('Respaldo creado', dest, null);
     return dest;
+  }
+
+  backupFull(destDir: string, suffix = 'manual'): string {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const folder = path.join(destDir, `SnackPro_respaldo_${stamp}_${suffix}`);
+    fs.mkdirSync(folder, { recursive: true });
+    // Base de datos completa.
+    const dbDest = path.join(folder, 'snackpro.db');
+    const escaped = dbDest.replaceAll("'", "''");
+    this.db.db.exec(`VACUUM INTO '${escaped}'`);
+    // Configuración (negocio, ticket, impresora, etc.).
+    try { if (fs.existsSync(configPath())) fs.copyFileSync(configPath(), path.join(folder, 'config.json')); } catch { /* noop */ }
+    // Logotipo del negocio.
+    try {
+      const s = loadSettings();
+      const logo = String(s?.business?.logo_path || s?.ticket?.logo_path || '').trim();
+      if (logo && fs.existsSync(logo)) {
+        const ext = path.extname(logo) || '.png';
+        fs.copyFileSync(logo, path.join(folder, 'business_logo' + ext));
+      }
+    } catch { /* noop */ }
+    // Manifiesto.
+    try {
+      fs.writeFileSync(path.join(folder, 'manifest.json'), JSON.stringify({ created_at: nowIso(), contents: ['snackpro.db', 'config.json', 'business_logo.*'] }, null, 2), 'utf-8');
+    } catch { /* noop */ }
+    this.audit('Respaldo completo creado', folder, null);
+    return folder;
+  }
+
+  // --- meseros (waiters) ---
+  listWaiters(activeOnly = true): any[] {
+    let q = 'SELECT id,name,role,pin_hash,active,created_at FROM waiters';
+    if (activeOnly) q += ' WHERE active=1';
+    q += ' ORDER BY name';
+    return this.db.rows(q).map((r: any) => ({ ...r, needs_pin: !!r.pin_hash }));
+  }
+  saveWaiter(d: any): number {
+    const name = String(d?.name || '').trim();
+    if (!name) throw new Error('El nombre del mesero es obligatorio.');
+    const role = String(d?.role || 'mesero').trim() || 'mesero';
+    const pin = String(d?.pin || '').trim();
+    if (d?.id) {
+      if (pin) this.db.execute('UPDATE waiters SET name=?,role=?,pin_hash=? WHERE id=?', [name, role, hashPassword(pin), d.id]);
+      else this.db.execute('UPDATE waiters SET name=?,role=? WHERE id=?', [name, role, d.id]);
+      if (d?.active !== undefined) this.db.execute('UPDATE waiters SET active=? WHERE id=?', [d.active ? 1 : 0, d.id]);
+      return Number(d.id);
+    }
+    const id = this.db.execute('INSERT INTO waiters(name,role,pin_hash,active,created_at) VALUES(?,?,?,?,?)', [name, role, pin ? hashPassword(pin) : null, 1, nowIso()]);
+    return id;
+  }
+  deleteWaiter(id: number): void {
+    this.db.execute('UPDATE waiters SET active=0 WHERE id=?', [id]);
+  }
+  verifyWaiterPin(id: number, pin: string): boolean {
+    const r = this.db.one('SELECT pin_hash FROM waiters WHERE id=? AND active=1', [id]);
+    if (!r) return false;
+    if (!r.pin_hash) return true;
+    return verifyPassword(pin, r.pin_hash);
+  }
+
+  // --- mesas de restaurante ---
+  listTables(activeOnly = true): any[] {
+    let q = 'SELECT * FROM restaurant_tables';
+    if (activeOnly) q += ' WHERE active=1';
+    q += ' ORDER BY name';
+    return this.db.rows(q);
+  }
+  saveTable(d: any): number {
+    const name = String(d?.name || '').trim();
+    if (!name) throw new Error('El nombre de la mesa es obligatorio.');
+    const seats = Math.max(1, Number(d?.seats || 4));
+    if (d?.id) {
+      this.db.execute('UPDATE restaurant_tables SET name=?,seats=?,active=? WHERE id=?', [name, seats, d?.active === false ? 0 : 1, d.id]);
+      return Number(d.id);
+    }
+    const id = this.db.execute('INSERT INTO restaurant_tables(name,seats,active,created_at) VALUES(?,?,1,?)', [name, seats, nowIso()]);
+    return id;
+  }
+
+  // --- comandas ---
+  newComanda(d: any): any {
+    let waiterId: number | null = d?.waiter_id ?? null;
+    if (d?.waiter && d?.pin !== undefined) {
+      const w = this.db.one('SELECT id FROM waiters WHERE name=? AND active=1', [String(d.waiter)]);
+      if (w) {
+        if (!this.verifyWaiterPin(w.id, String(d.pin || ''))) throw new Error('PIN de mesero incorrecto.');
+        waiterId = w.id;
+      }
+    }
+    let customerId: number | null = d?.customer_id ?? null;
+    let customerName = '';
+    let customerPhone = '';
+    let customerPoints = 0;
+    if (d?.customer) {
+      const c = d.customer;
+      const name = String(c?.name || '').trim();
+      if (name) {
+        const existing = this.db.one('SELECT id FROM customers WHERE name=?', [name]);
+        if (existing) customerId = existing.id;
+        else customerId = this.db.execute('INSERT INTO customers(name,phone,created_at,active) VALUES(?,?,?,1)', [name, String(c?.phone || ''), nowIso()]);
+        const row = this.db.one('SELECT name,phone,points FROM customers WHERE id=?', [customerId]);
+        customerName = row?.name || name;
+        customerPhone = row?.phone || String(c?.phone || '');
+        customerPoints = Number(row?.points || 0);
+      }
+    } else if (customerId) {
+      const row = this.db.one('SELECT name,phone,points FROM customers WHERE id=?', [customerId]);
+      customerName = row?.name || '';
+      customerPhone = row?.phone || '';
+      customerPoints = Number(row?.points || 0);
+    }
+    const tableName = String(d?.table || d?.table_name || '').trim();
+    const note = String(d?.note || '').trim();
+    const items = Array.isArray(d?.items) ? d.items : [];
+    const itemsText = items.map((x: any) => `${x.qty || 1} ${x.name || ''}`).join(', ');
+    const id = this.db.execute(
+      'INSERT INTO comandas(folio,table_name,note,status,waiter_id,created_by_id,created_by_role,customer_id,customer_name,customer_phone,customer_points,items_text,device,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      [null, tableName, note, 'pendiente', waiterId, d?.user_id ?? null, d?.role ?? null, customerId, customerName, customerPhone, customerPoints, itemsText, String(d?.device || ''), nowIso(), nowIso()],
+    );
+    const folio = 'CM-' + String(id).padStart(5, '0');
+    this.db.execute('UPDATE comandas SET folio=? WHERE id=?', [folio, id]);
+    for (const it of items) {
+      const pid = it?.product_id ?? null;
+      const name = String(it?.name || '').trim();
+      if (!name) continue;
+      const qty = Number(it?.qty || 1);
+      const up = Number(it?.unit_price || 0);
+      this.db.execute('INSERT INTO comanda_items(comanda_id,product_id,name,qty,note,unit_price,line_total) VALUES(?,?,?,?,?,?,?)',
+        [id, pid, name, qty, String(it?.note || ''), up, up * qty]);
+    }
+    const customer = customerId ? { id: customerId, name: customerName, points: customerPoints } : undefined;
+    return { id, folio, message: 'Comanda creada.', customer };
+  }
+  listComandas(opts: any = {}): any[] {
+    const status = opts?.status;
+    const sinceId = Number(opts?.since_id || 0);
+    const excludeDelivered = !!opts?.exclude_delivered;
+    let q = 'SELECT * FROM comandas';
+    const args: any[] = [];
+    const where: string[] = [];
+    if (status) { where.push('status=?'); args.push(status); }
+    if (sinceId > 0) { where.push('id>?'); args.push(sinceId); }
+    if (excludeDelivered) { where.push("status NOT IN ('entregada','cancelada')"); }
+    if (where.length) q += ' WHERE ' + where.join(' AND ');
+    q += ' ORDER BY id DESC LIMIT ' + (sinceId > 0 ? 80 : 5000);
+    const rows = this.db.rows(q, args);
+    return rows.map((r: any) => ({
+      ...r,
+      items: this.db.rows('SELECT * FROM comanda_items WHERE comanda_id=?', [r.id]),
+    }));
+  }
+  getComanda(id: number): any | null {
+    const r = this.db.one('SELECT * FROM comandas WHERE id=?', [id]);
+    if (!r) return null;
+    r.items = this.db.rows('SELECT * FROM comanda_items WHERE comanda_id=?', [id]);
+    return r;
+  }
+  setComandaStatus(id: number, status: string, actor?: any): any {
+    const valid = ['pendiente', 'en_preparacion', 'lista', 'entregada', 'cancelada'];
+    if (!valid.includes(status)) throw new Error('Estado inválido.');
+    const r = this.db.one('SELECT folio FROM comandas WHERE id=?', [id]);
+    if (!r) throw new Error('Comanda no encontrada.');
+    this.db.execute('UPDATE comandas SET status=?,updated_at=?,kitchen_id=?,kitchen_user=? WHERE id=?',
+      [status, nowIso(), actor?.id ?? null, actor?.name ?? null, id]);
+    return { id, folio: r.folio, status, message: 'Estado actualizado.' };
+  }
+  chargeComanda(id: number, payment: string, received: number, user?: UserLike): any {
+    const c = this.getComanda(id);
+    if (!c) throw new Error('Comanda no encontrada.');
+    const cart = (c.items || []).map((it: any) => ({ id: it.product_id, name: it.name, price: Number(it.unit_price || 0), quantity: Number(it.qty || 1) }));
+    if (!cart.length) throw new Error('La comanda no tiene productos.');
+    // validar stock
+    for (const x of cart) {
+      if (x.id) {
+        const p = this.db.one('SELECT stock,price FROM products WHERE id=? AND active=1', [x.id]);
+        if (!p) throw new Error('Producto no disponible: ' + x.name);
+        if (Number(p.stock) < Number(x.quantity)) throw new Error('Existencia insuficiente: ' + x.name);
+        if (!x.price) x.price = Number(p.price);
+      }
+    }
+    const res = this.checkout(cart, { payment, received, customer: c.customer_id || null, discount: 0, taxRate: 0, taxIncluded: true, user, notes: 'Comanda ' + c.folio });
+    this.db.execute('UPDATE comandas SET status=?,sale_id=?,updated_at=? WHERE id=?', ['entregada', (res as any).sale?.id ?? null, nowIso(), id]);
+    return res;
   }
 
   exportSalesCsv(filePath: string): string {

@@ -41,7 +41,7 @@ export function formatDatetimeEs(value: any, withSeconds = false): string {
   return `${String(d.getDate()).padStart(2, '0')}/${MONTHS_ES[d.getMonth()]}/${d.getFullYear()} ${fmt12h(d, withSeconds)}`;
 }
 
-const PALETTE = ['#F97316', '#2563EB', '#059669', '#7C3AED', '#DB2777', '#0891B2', '#D97706', '#65A30D'] as const;
+const PALETTE = ['#C2410C', '#0F766E', '#B45309', '#7C3AED', '#BE185D', '#0369A1', '#4D7C0F', '#9A3412'] as const;
 export function categoryColor(cat: string): string {
   const c = (cat || 'General').trim();
   let h = 0;

@@ -46,6 +46,7 @@ export function buildTicketText(opts: { business: any; sale: any; items: any[]; 
   if (business?.address) out.push(center(business.address));
   if (business?.phone) out.push(center('Tel: ' + business.phone));
   if (business?.rfc) out.push(center('RFC: ' + business.rfc));
+  if (business?.local_number) out.push(center('Local: ' + business.local_number));
   out.push(line('='));
   out.push(row('Ticket:', sale?.ticket || ''));
   out.push(row('Fecha:', formatDatetimeEs(sale?.created_at || '', false)));

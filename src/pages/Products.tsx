@@ -33,7 +33,7 @@ function ProductForm({ initial, onClose, onSaved, canEdit }: any) {
   if (!canEdit) {
     return (
       <Modal title="Permisos" onClose={onClose}>
-        <p className="font-semibold text-[#475569]">No tienes permisos para administrar productos.</p>
+        <p className="font-semibold text-primary">No tienes permisos para administrar productos.</p>
         <div className="mt-4 flex justify-end"><Btn variant="secondary" onClick={onClose}>Cerrar</Btn></div>
       </Modal>
     );
@@ -51,7 +51,7 @@ function ProductForm({ initial, onClose, onSaved, canEdit }: any) {
         <Field label="Precio final (lo que paga el cliente)"><input type="number" min="0" step="0.01" className={inputCls} value={f.price} onChange={e => set('price', e.target.value)} /></Field>
         {initial ? (
           <Field label="Existencia" hint="La existencia se cambia solo con «+ Stock» o «Stock por código».">
-            <input className={inputCls + ' bg-[#F1F5F9] text-[#64748B]'} value={`${num(f.stock)} ${f.unit || 'Pza'}`} readOnly />
+            <input className={inputCls + ' bg-muted text-secondary'} value={`${num(f.stock)} ${f.unit || 'Pza'}`} readOnly />
           </Field>
         ) : (
           <Field label="Existencia inicial"><input type="number" min="0" step="0.001" className={inputCls} value={f.stock} onChange={e => set('stock', e.target.value)} /></Field>
@@ -66,7 +66,7 @@ function ProductForm({ initial, onClose, onSaved, canEdit }: any) {
           </Field>
         </div>
       </div>
-      {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{err}</div>}
+      {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold text-status-error">{err}</div>}
       <div className="mt-5 flex justify-end gap-2">
         <Btn variant="secondary" onClick={onClose}>Cancelar</Btn>
         <Btn variant="success" onClick={save}>Guardar</Btn>
@@ -129,14 +129,14 @@ function AddStockModal({ product, onClose, onSaved }: any) {
         </Field>
       </div>
       {prod ? (
-        <div className="mb-3 rounded-xl border border-[#D7E2EF] bg-[#F8FAFC] px-3 py-2">
-          <div className="text-[13px] font-black text-[#0F1E33]">{prod.name}</div>
-          <div className="text-xs font-bold text-[#64748B]">Código {prod.barcode || prod.sku} · Existencia actual: {num(current)} {prod.unit || 'Pza'}</div>
-          <button className="mt-1 text-xs font-bold text-[#2563EB] cursor-pointer hover:underline"
+        <div className="mb-3 rounded-xl border border-border bg-muted px-3 py-2">
+          <div className="text-[13px] font-black text-primary">{prod.name}</div>
+          <div className="text-xs font-bold text-secondary">Código {prod.barcode || prod.sku} · Existencia actual: {num(current)} {prod.unit || 'Pza'}</div>
+          <button className="mt-1 text-xs font-bold text-accent cursor-pointer hover:underline"
             onClick={() => { setProd(null); setCode(''); setTimeout(() => codeRef.current?.focus(), 0); }}>Cambiar producto</button>
         </div>
       ) : (
-        <div className="mb-3 rounded-xl bg-[#FFF7ED] px-3 py-2 text-xs font-bold text-[#C2410C]">
+        <div className="mb-3 rounded-xl bg-accent-muted px-3 py-2 text-xs font-bold text-accent">
           Primero escanea el código del producto que llega.
         </div>
       )}
@@ -152,12 +152,12 @@ function AddStockModal({ product, onClose, onSaved }: any) {
           <input className={inputCls} value={note} onChange={e => setNote(e.target.value)} placeholder="Ej. compra a proveedor" />
         </Field>
         {prod && (
-          <div className="rounded-xl bg-[#EFF6FF] px-3 py-2 text-[13px] font-bold text-[#1D4ED8]">
+          <div className="rounded-xl bg-info-muted px-3 py-2 text-[13px] font-bold text-accent">
             Nueva existencia: {num(next)} {prod.unit || 'Pza'}
           </div>
         )}
       </div>
-      {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{err}</div>}
+      {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold text-status-error">{err}</div>}
       <div className="mt-5 flex justify-end gap-2">
         <Btn variant="secondary" onClick={onClose}>Cancelar</Btn>
         <Btn variant="success" disabled={busy} onClick={save}>{busy ? 'Guardando...' : 'Agregar'}</Btn>
@@ -204,9 +204,9 @@ export default function ProductsPage({ user, refreshToken }: any) {
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden p-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[240px] flex-1">
-          <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#94A3B8]" />
+          <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-disabled" />
           <input value={term} onChange={e => setTerm(e.target.value)} placeholder="Buscar producto..."
-            className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-white pr-3 pl-9 text-sm focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20" />
+            className="h-12 w-full rounded-xl border border-border-control bg-white pr-3 pl-9 text-sm focus:border-accent focus:ring-2 focus:ring-accent/20" />
         </div>
         <Btn icon={<Plus size={16} />} onClick={() => setForm(null)}>Nuevo producto</Btn>
         <Btn variant="secondary" icon={<ScanBarcode size={16} />} onClick={() => openStock(null, true)}>Stock por código</Btn>
@@ -216,12 +216,12 @@ export default function ProductsPage({ user, refreshToken }: any) {
       <Card className="min-h-0 flex-1 p-3">
         <div className="h-full overflow-auto">
           <table className="w-full border-collapse text-left text-[13px]">
-            <thead className="sticky top-0"><tr className="bg-[#0F1E33]">{['ID', 'Código', 'Nombre', 'Categoría', 'Costo', 'Precio', 'Stock', 'Unidad', ''].map((h, i) => <th key={i} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
+            <thead className="sticky top-0"><tr className="bg-inverted">{['ID', 'Código', 'Nombre', 'Categoría', 'Costo', 'Precio', 'Stock', 'Unidad', ''].map((h, i) => <th key={i} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={9} className="px-3 py-8 text-center text-[#64748B]">Sin productos.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={9} className="px-3 py-8 text-center text-secondary">Sin productos.</td></tr>}
               {rows.map(r => (
                 <tr key={r.id} onClick={() => setSelectedId(r.id)} onDoubleClick={() => setForm(r)}
-                  className={`cursor-pointer border-b border-[#EDF2F7] ${r.id === selectedId ? 'bg-[#FFEDD5]' : 'bg-white hover:bg-[#F8FAFC]'}`}>
+                  className={`cursor-pointer border-b border-border ${r.id === selectedId ? 'bg-accent-muted' : 'bg-white hover:bg-tint-hover'}`}>
                   <td className="px-2 py-2">{r.id}</td><td className="px-2 py-2">{r.barcode || r.sku || ''}</td>
                   <td className="max-w-[260px] truncate px-2 py-2 font-bold" title={r.name}>{r.name}</td>
                   <td className="px-2 py-2">{r.category || 'General'}</td>

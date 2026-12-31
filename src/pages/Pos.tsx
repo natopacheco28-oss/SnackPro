@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ShoppingCart, Plus, Minus, Trash2, X, Printer, Banknote } from 'lucide-react';
+import { ShoppingCart, Plus, Minus, Trash2, X, Printer, Banknote, Search } from 'lucide-react';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
 import { invoke } from '../api';
 import { money, num, categoryColor } from '../lib';
 import { Card, SectionTitle, Btn, Modal } from '../components/ui';
@@ -198,48 +201,67 @@ export default function PosPage({ user, settings, refreshToken, onSaleDone, chec
   const countArticles = cart.reduce((s, x) => s + x.quantity, 0);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden p-3">
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden p-4">
       <div className="flex items-center gap-3">
-        <input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') barcodeEnter(); }}
-          placeholder="Buscar producto por nombre, SKU o código de barras... (Enter = agregar)"
-          className="h-[42px] min-w-0 flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20" />
-        <span className="shrink-0 rounded-full bg-[#0F1E33] px-3 py-1.5 text-xs font-extrabold text-white">{visible.length} productos</span>
+        <div className="min-w-0 flex-1">
+          <TextInput
+            ref={searchRef as any}
+            label="Buscar producto"
+            isLabelHidden
+            value={search}
+            onChange={(v) => setSearch(v)}
+            onEnter={barcodeEnter}
+            placeholder="Buscar producto por nombre, SKU o código de barras... (Enter = agregar)"
+            startIcon={<Search size={16} />}
+            width="100%"
+            hasAutoFocus
+          />
+        </div>
+        <Badge variant="orange" label={`${visible.length} productos`} />
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
         {categories.map(c => (
-          <button key={c} onClick={() => setCategory(c)}
-            className={`btn-press shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-extrabold cursor-pointer ${c === category ? 'border-[#EA580C] bg-gradient-to-r from-[#F97316] to-[#EA580C] text-white' : 'border-[#DCE5F0] bg-white text-[#334155] hover:bg-[#F8FAFC]'}`}>
-            {c}
-          </button>
+          <Button
+            key={c}
+            size="sm"
+            variant={c === category ? 'primary' : 'secondary'}
+            label={c}
+            onClick={() => setCategory(c)}
+            className="shrink-0"
+          />
         ))}
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-[1fr_460px] gap-3 max-[1200px]:grid-cols-1">
         {/* Catálogo */}
-        <Card className="flex min-h-0 flex-col p-3">
-          <div className="mb-2 flex items-center justify-between">
+        <Card className="flex min-h-0 flex-col gap-3 p-4">
+          <div className="flex items-center justify-between gap-2">
             <SectionTitle>Catálogo de productos</SectionTitle>
-            <span className="text-xs font-semibold text-[#64748B]">Toca Agregar o presiona Enter con código</span>
+            <span className="text-xs font-medium text-secondary">Toca Agregar o presiona Enter con código</span>
           </div>
           <div className="grid flex-1 content-start gap-2.5 overflow-auto pr-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))' }}>
-            {visible.length === 0 && <div className="col-span-full py-10 text-center text-sm font-semibold text-[#64748B]">Sin productos para mostrar.</div>}
+            {visible.length === 0 && <div className="col-span-full py-10 text-center text-sm font-medium text-secondary">Sin productos para mostrar.</div>}
             {visible.map(p => {
               const accent = categoryColor(p.category || 'General');
               const stock = Number(p.stock || 0);
               return (
-                <div key={p.id} className="flex min-h-[158px] flex-col rounded-2xl border border-[#D8E2EE] bg-white p-3 hover:border-[#FB923C] hover:bg-[#FFFDF9]">
-                  <div className="mb-2 h-1 rounded" style={{ background: accent }} />
-                  <div className="text-[10px] font-black tracking-wider uppercase" style={{ color: accent }}>{String(p.category || 'General').toUpperCase()}</div>
-                  <div className="mt-1 line-clamp-2 min-h-[36px] text-[13px] leading-snug font-extrabold text-[#0F1E33]" title={p.name}>{p.name}</div>
-                  <div className="text-[19px] font-black" style={{ color: accent }}>{money(p.price)}</div>
-                  <div className={`text-[11px] font-bold ${stock > 0 ? 'text-[#059669]' : 'text-[#DC2626]'}`}>{p.barcode || p.sku} · Stock: {num(stock)} {p.unit || ''}</div>
+                <div key={p.id} className="flex min-h-[158px] flex-col rounded-xl border border-border bg-surface p-3 transition-colors hover:border-accent hover:bg-tint-hover">
+                  <div className="mb-2 h-1 rounded-full" style={{ background: accent }} />
+                  <div className="text-[10px] font-bold tracking-wider uppercase" style={{ color: accent }}>{String(p.category || 'General').toUpperCase()}</div>
+                  <div className="mt-1 line-clamp-2 min-h-[36px] text-[13px] leading-snug font-semibold text-primary" title={p.name}>{p.name}</div>
+                  <div className="text-[19px] font-bold text-primary">{money(p.price)}</div>
+                  <div className={`text-[11px] font-medium ${stock > 0 ? 'text-status-success' : 'text-status-error'}`}>{p.barcode || p.sku} · Stock: {num(stock)} {p.unit || ''}</div>
                   <div className="flex-1" />
-                  <button disabled={stock <= 0} onClick={() => addToCart(p)}
-                    className="btn-press mt-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#2563EB] text-[13px] font-extrabold text-white cursor-pointer hover:bg-[#1D4ED8] disabled:opacity-40">
-                    <Plus size={14} /> Agregar
-                  </button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    label="Agregar"
+                    icon={<Plus size={14} />}
+                    isDisabled={stock <= 0}
+                    onClick={() => addToCart(p)}
+                    className="mt-2 w-full"
+                  />
                 </div>
               );
             })}
@@ -247,73 +269,73 @@ export default function PosPage({ user, settings, refreshToken, onSaleDone, chec
         </Card>
 
         {/* Venta actual */}
-        <Card className="flex min-h-0 flex-col p-4">
-          <div className="mb-2 flex items-center justify-between gap-2">
+        <Card className="flex min-h-0 flex-col gap-3 p-4">
+          <div className="flex items-center justify-between gap-2">
             <SectionTitle>Venta actual</SectionTitle>
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-[#EFF6FF] px-2.5 py-1 text-xs font-extrabold text-[#2563EB]">{num(countArticles)} artículos · {cart.length} productos</span>
+              <Badge variant="orange" label={`${num(countArticles)} artículos · ${cart.length} productos`} />
               <Btn variant="secondary" size="sm" icon={<X size={13} />} onClick={clearCart}>Vaciar</Btn>
             </div>
           </div>
 
-          <div className="min-h-[140px] flex-1 overflow-auto rounded-xl border border-[#D7E2EF]">
+          <div className="min-h-[140px] flex-1 overflow-auto rounded-lg border border-border">
             <table className="w-full border-collapse text-left text-[13px]">
-              <thead><tr className="bg-[#0F1E33]">{['Producto', 'Cant.', 'Precio', 'Importe'].map(h => <th key={h} className="px-2 py-2 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
+              <thead className="sticky top-0"><tr className="bg-muted">{['Producto', 'Cant.', 'Precio', 'Importe'].map(h => <th key={h} className="px-2.5 py-2 text-[11px] font-bold tracking-wider text-secondary uppercase">{h}</th>)}</tr></thead>
               <tbody>
-                {cart.length === 0 && <tr><td colSpan={4} className="px-3 py-8 text-center text-[#64748B]">Agrega productos desde el catálogo.</td></tr>}
+                {cart.length === 0 && <tr><td colSpan={4} className="px-3 py-8 text-center text-secondary">Agrega productos desde el catálogo.</td></tr>}
                 {cart.map((x, i) => (
                   <tr key={x.id} onClick={() => setSelected(i)} onDoubleClick={() => { setSelected(i); setTimeout(removeSelected, 0); }}
-                    className={`cursor-pointer border-b border-[#EDF2F7] ${i === selected ? 'bg-[#FFEDD5]' : i % 2 ? 'bg-[#F8FAFC]' : 'bg-white'}`}>
-                    <td className="max-w-[200px] truncate px-2 py-2 font-bold text-[#0F172A]" title={x.name}>{x.name}</td>
-                    <td className="px-2 py-2 text-right font-bold">{num(x.quantity)}</td>
-                    <td className="px-2 py-2 text-right">{money(x.price)}</td>
-                    <td className="px-2 py-2 text-right font-extrabold">{money(x.price * x.quantity)}</td>
+                    className={`cursor-pointer border-b border-border ${i === selected ? 'bg-accent-muted' : 'bg-surface hover:bg-tint-hover'}`}>
+                    <td className="max-w-[200px] truncate px-2.5 py-2 font-semibold text-primary" title={x.name}>{x.name}</td>
+                    <td className="px-2.5 py-2 text-right font-semibold text-primary">{num(x.quantity)}</td>
+                    <td className="px-2.5 py-2 text-right text-secondary">{money(x.price)}</td>
+                    <td className="px-2.5 py-2 text-right font-bold text-primary">{money(x.price * x.quantity)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Btn variant="secondary" size="sm" icon={<Minus size={14} />} onClick={decSelected}>-1</Btn>
-            <Btn size="sm" icon={<Plus size={14} />} onClick={incSelected}>+1</Btn>
+            <Btn variant="secondary" size="sm" icon={<Plus size={14} />} onClick={incSelected}>+1</Btn>
             <span className="flex-1" />
             <Btn variant="secondary" size="sm" icon={<Banknote size={14} />} onClick={openDrawer}>Abrir cajón</Btn>
             <Btn variant="danger" size="sm" icon={<Trash2 size={14} />} onClick={removeSelected}>Quitar seleccionado</Btn>
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <label className="block">
-              <span className="mb-1 block text-[11px] font-black tracking-wide text-[#64748B] uppercase">Pago</span>
+              <span className="mb-1 block text-[11px] font-bold tracking-wide text-secondary uppercase">Pago</span>
               <select value={payment} onChange={e => { setPayment(e.target.value); if (e.target.value !== 'Efectivo') setReceived(String(total)); }}
-                className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2 text-sm">
+                className="sp-field">
                 <option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option>
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-[11px] font-black tracking-wide text-[#64748B] uppercase">Recibido</span>
+              <span className="mb-1 block text-[11px] font-bold tracking-wide text-secondary uppercase">Recibido</span>
               <input ref={receivedRef} type="text" inputMode="decimal" value={received} onChange={e => setReceived(e.target.value)} placeholder="$ 0.00" disabled={payment !== 'Efectivo'}
-                className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2 text-sm disabled:bg-[#F1F5F9]" />
+                className="sp-field" />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[11px] font-black tracking-wide text-[#64748B] uppercase">Descuento</span>
+              <span className="mb-1 block text-[11px] font-bold tracking-wide text-secondary uppercase">Descuento</span>
               <input type="number" min="0" step="0.01" value={discount} onChange={e => setDiscount(e.target.value)} placeholder="$ 0.00"
-                className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2 text-sm" />
+                className="sp-field" />
             </label>
           </div>
 
-          <div className="mt-2 flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[13px]">
-            <span className="font-bold text-[#475569]">Subtotal: <b className="text-[#0F172A]">{money(subtotal)}</b></span>
-            <span className="font-bold text-[#475569]">Impuesto: <b className="text-[#0F172A]">{money(tax)}</b></span>
-            <span className="font-black text-[#059669]">Cambio: {money(change)}</span>
+          <div className="flex items-center justify-between rounded-lg border border-border bg-muted px-3 py-2 text-[13px]">
+            <span className="font-medium text-secondary">Subtotal: <b className="font-semibold text-primary">{money(subtotal)}</b></span>
+            <span className="font-medium text-secondary">Impuesto: <b className="font-semibold text-primary">{money(tax)}</b></span>
+            <span className="font-semibold text-status-success">Cambio: {money(change)}</span>
           </div>
 
-          {msg && <div className="mt-2 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{msg}</div>}
+          {msg && <div className="rounded-lg border border-error bg-error-muted px-3 py-2 text-[13px] font-semibold text-status-error">{msg}</div>}
 
-          <div className="mt-3 flex items-stretch gap-3">
-            <div className="flex flex-1 flex-col justify-center rounded-xl bg-gradient-to-r from-[#0F1E33] to-[#1B3357] px-4 py-2 text-white">
-              <span className="text-[10px] font-black tracking-widest text-[#FDBA74]">TOTAL A COBRAR</span>
-              <span className="text-[26px] leading-tight font-black">{money(total)} <span className="text-sm text-[#CBD5E1]">{settings?.business?.currency || 'MXN'}</span></span>
+          <div className="flex items-stretch gap-3">
+            <div className="flex flex-1 flex-col justify-center rounded-xl bg-inverted px-4 py-2.5 text-on-dark">
+              <span className="text-[10px] font-bold tracking-widest text-orange-vivid">TOTAL A COBRAR</span>
+              <span className="text-[26px] leading-tight font-bold">{money(total)} <span className="text-sm text-on-dark">{settings?.business?.currency || 'MXN'}</span></span>
             </div>
             <Btn variant="success" className="min-w-[170px] text-base" icon={<ShoppingCart size={18} />} onClick={doCheckout} disabled={busy}>{busy ? 'Guardando...' : 'COBRAR (F10)'}</Btn>
           </div>
@@ -322,10 +344,10 @@ export default function PosPage({ user, settings, refreshToken, onSaleDone, chec
 
       {ticket && (
         <Modal title={`Venta completada - ${ticket.sale?.ticket || ticket.ticket || ''}`} onClose={() => setTicket(null)}>
-          <div className="mb-3 text-sm font-semibold text-[#475569]">
-            Ticket: <b>{ticket.sale?.ticket || ticket.ticket}</b> · Total: <b>{money(ticket.total ?? ticket.sale?.total)}</b> · Cambio: <b>{money(ticket.change ?? ticket.sale?.change_due)}</b> · Pago: <b>{ticket.sale?.payment_method || payment}</b>
+          <div className="mb-3 text-sm font-medium text-secondary">
+            Ticket: <b className="text-primary">{ticket.sale?.ticket || ticket.ticket}</b> · Total: <b className="text-primary">{money(ticket.total ?? ticket.sale?.total)}</b> · Cambio: <b className="text-primary">{money(ticket.change ?? ticket.sale?.change_due)}</b> · Pago: <b className="text-primary">{ticket.sale?.payment_method || payment}</b>
           </div>
-          <pre className="max-h-[46vh] overflow-auto rounded-xl border border-[#DCE5F0] bg-white p-4 font-mono text-[16px] leading-snug whitespace-pre">{ticket.text}</pre>
+          <pre className="max-h-[46vh] overflow-auto rounded-lg border border-border bg-muted p-4 font-mono text-[16px] leading-snug whitespace-pre text-primary">{ticket.text}</pre>
           <div className="mt-4 flex gap-2">
             <Btn icon={<Printer size={16} />} className="min-h-[44px] flex-1" onClick={printCurrentTicket} disabled={printing}>{printing ? 'Imprimiendo...' : 'Imprimir ticket'}</Btn>
             <Btn variant="secondary" className="min-h-[44px]" icon={<Banknote size={16} />} onClick={openDrawer}>Abrir cajón</Btn>

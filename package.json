@@ -5,23 +5,28 @@
   "main": "dist-main/main.js",
   "scripts": {
     "dev:renderer": "vite",
-    "build:renderer": "vite build",
+    "build:renderer": "vite build && node -e \"require('fs').cpSync('assets','dist/assets',{recursive:true})\"",
     "build:main": "tsc -p tsconfig.main.json",
-    "build": "vite build && tsc -p tsconfig.main.json",
+    "build": "vite build && node -e \"require('fs').cpSync('assets','dist/assets',{recursive:true})\" && tsc -p tsconfig.main.json",
     "start": "npm run build && electron .",
     "clean:release": "node -e \"require('fs').rmSync('release',{recursive:true,force:true})\"",
     "dist:win": "npm run clean:release && npm run build && electron-builder --win",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.main.json --noEmit"
   },
   "dependencies": {
+    "@astryxdesign/core": "^0.7.36",
+    "@astryxdesign/theme-neutral": "^0.7.36",
+    "@stylexjs/stylex": "^0.19.2",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^12.11.1",
     "iconv-lite": "^0.7.2",
     "lucide-react": "^1.0.0",
+    "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "^0.7.36",
     "@tailwindcss/vite": "^4.3.5",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^24.0.0",
@@ -40,13 +45,15 @@
     "files": [
       "dist/**",
       "dist-main/**",
-      "package.json"
+      "package.json",
+      "assets/**"
     ],
     "npmRebuild": false,
     "directories": {
       "output": "release"
     },
     "win": {
+      "requestedExecutionLevel": "requireAdministrator",
       "target": [
         {
           "target": "nsis",
@@ -61,7 +68,7 @@
           ]
         }
       ],
-      "icon": "assets/snackpro.ico"
+      "icon": "assets/icon.ico"
     },
     "nsis": {
       "oneClick": false,

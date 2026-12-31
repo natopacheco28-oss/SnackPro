@@ -28,8 +28,8 @@ export default function SettingsPage({ onSettingsChanged }: any) {
     setSettings(s);
     setBiz({
       name: s.business?.name || 'Snack Pro', slogan: s.business?.slogan || '', address: s.business?.address || '',
-      phone: s.business?.phone || '', whatsapp: s.business?.whatsapp || '', email: s.business?.email || '',
-      rfc: s.business?.rfc || '', tax_regime: s.business?.tax_regime || '', currency: s.business?.currency || 'MXN',
+      phone: s.business?.phone || '', whatsapp: s.business?.whatsapp || '',
+      rfc: s.business?.rfc || '', local_number: s.business?.local_number || '', currency: s.business?.currency || 'MXN',
       logo_path: s.business?.logo_path || '',
     });
     setTicketForm({
@@ -139,15 +139,29 @@ export default function SettingsPage({ onSettingsChanged }: any) {
   }
 
   async function doBackup() {
-    try { const p = await invoke('store:backup', 'manual'); window.alert(`Respaldo creado:\n${p}`); }
-    catch (e: any) { window.alert(String(e?.message || e)); }
+    try {
+      const dir = await invoke('dialog:folder').catch(() => null);
+      if (!dir) return;
+      const p = await invoke('store:backupFull', dir, 'manual');
+      window.alert(`Respaldo completo creado:\n${p}`);
+    } catch (e: any) { window.alert(String(e?.message || e)); }
   }
   async function restoreBackup() {
-    const pathSel = await invoke('dialog:backup').catch(() => null);
-    if (!pathSel) return;
+    const dir = await invoke('dialog:folder').catch(() => null);
+    if (dir) {
+      if (!window.confirm('Esto reemplazará todos los datos actuales por el respaldo seleccionado. Se creará una copia de seguridad previa. ¿Continuar?')) return;
+      try {
+        const pre = await invoke('store:restoreFull', dir);
+        window.alert(`Respaldo restaurado.\nCopia previa: ${pre}\n\nVuelve a iniciar sesión para continuar.`);
+        window.location.reload();
+      } catch (e: any) { window.alert(String(e?.message || e)); }
+      return;
+    }
+    const file = await invoke('dialog:backup').catch(() => null);
+    if (!file) return;
     if (!window.confirm('Esto reemplazará la base de datos actual por el respaldo seleccionado. Se creará una copia de seguridad previa. ¿Continuar?')) return;
     try {
-      const pre = await invoke('store:restoreBackup', pathSel);
+      const pre = await invoke('store:restoreBackup', file);
       window.alert(`Respaldo restaurado.\nCopia previa: ${pre}\n\nVuelve a iniciar sesión para continuar.`);
       window.location.reload();
     } catch (e: any) { window.alert(String(e?.message || e)); }
@@ -165,23 +179,23 @@ export default function SettingsPage({ onSettingsChanged }: any) {
       <div className="mb-3 flex flex-wrap gap-1.5">
         {TABS.map(t => (
           <button key={t} onClick={() => setTab(t)}
-            className={`btn-press rounded-t-xl border px-5 py-2.5 text-[13px] font-extrabold cursor-pointer ${tab === t ? 'border-[#EA580C] bg-gradient-to-r from-[#F97316] to-[#EA580C] text-white' : 'border-[#CBD5E1] bg-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]'}`}>
+            className={`btn-press rounded-t-xl border px-5 py-2.5 text-[13px] font-extrabold cursor-pointer ${tab === t ? 'border-accent bg-gradient-to-r bg-accent-bg text-white' : 'border-border-control bg-muted text-primary hover:bg-tint-hover'}`}>
             {t}
           </button>
         ))}
         <span className="flex-1" />
-        {msg && <span className="self-center rounded-full bg-[#ECFDF5] px-3 py-1.5 text-xs font-extrabold text-[#047857]">{msg}</span>}
+        {msg && <span className="self-center rounded-full bg-success-muted px-3 py-1.5 text-xs font-extrabold text-status-success">{msg}</span>}
       </div>
 
       <Card className="min-h-0 flex-1 overflow-auto p-5">
         {tab === 'Negocio' && (
           <div className="max-w-[720px]">
             <SectionTitle>Datos del negocio</SectionTitle>
-            <p className="mt-1 mb-4 text-[13px] font-semibold text-[#64748B]">Modifica aquí el nombre comercial, dirección y datos fiscales que aparecen en el sistema y tickets.</p>
+            <p className="mt-1 mb-4 text-[13px] font-semibold text-secondary">Modifica aquí el nombre comercial, dirección y datos fiscales que aparecen en el sistema y tickets.</p>
             <div className="grid gap-3">
               {([
                 ['name', 'Nombre del negocio'], ['slogan', 'Eslogan'], ['address', 'Dirección'], ['phone', 'Teléfono'],
-                ['whatsapp', 'WhatsApp'], ['email', 'Correo'], ['rfc', 'RFC'], ['tax_regime', 'Régimen fiscal'], ['currency', 'Moneda'],
+                ['whatsapp', 'WhatsApp'], ['rfc', 'RFC'], ['local_number', 'Número de local'], ['currency', 'Moneda'],
               ] as const).map(([k, label]) => (
                 <Field key={k} label={label}>
                   <input className={inputCls} value={biz[k] || ''} onChange={e => setBiz((prev: any) => ({ ...prev, [k]: e.target.value }))} />
@@ -195,10 +209,10 @@ export default function SettingsPage({ onSettingsChanged }: any) {
                   <Btn variant="secondary" onClick={async () => { const p = await invoke('dialog:image').catch(() => null); if (p) { setBiz((prev: any) => ({ ...prev, logo_path: p })); setTicketForm((prev: any) => ({ ...prev, logo_path: p })); } }}>Cargar logo...</Btn>
                 </div>
               </Field>
-              <div className="mt-2 flex h-[70px] items-center rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-2">
+              <div className="mt-2 flex h-[70px] items-center rounded-xl border border-dashed border-border-control bg-muted p-2">
                 {biz.logo_path
                   ? <img src={`file:///${String(biz.logo_path).replaceAll('\\', '/')}`} alt="Logotipo" className="max-h-[60px] max-w-[220px] object-contain" onError={(e: any) => { e.currentTarget.style.display = 'none'; }} />
-                  : <span className="text-[13px] font-semibold text-[#64748B]">Sin logotipo seleccionado</span>}
+                  : <span className="text-[13px] font-semibold text-secondary">Sin logotipo seleccionado</span>}
               </div>
             </div>
             <div className="mt-5"><Btn variant="success" size="lg" icon={<Save size={16} />} onClick={saveBusiness}>Guardar datos del negocio</Btn></div>
@@ -208,7 +222,7 @@ export default function SettingsPage({ onSettingsChanged }: any) {
         {tab === 'Ticket' && (
           <div className="max-w-[720px]">
             <SectionTitle>Ticket y marca</SectionTitle>
-            <p className="mt-1 mb-4 text-[13px] font-semibold text-[#64748B]">Personaliza los mensajes del comprobante de venta y el logotipo comercial.</p>
+            <p className="mt-1 mb-4 text-[13px] font-semibold text-secondary">Personaliza los mensajes del comprobante de venta y el logotipo comercial.</p>
             <div className="grid gap-3">
               <Field label="Mensaje de agradecimiento"><input className={inputCls} value={ticketForm.thank_you || ''} onChange={e => setTicketForm((p: any) => ({ ...p, thank_you: e.target.value }))} /></Field>
               <Field label="Pie de ticket extra"><input className={inputCls} value={ticketForm.ticket_footer || ''} onChange={e => setTicketForm((p: any) => ({ ...p, ticket_footer: e.target.value }))} /></Field>
@@ -219,11 +233,11 @@ export default function SettingsPage({ onSettingsChanged }: any) {
                 </div>
               </Field>
               <div>
-                <span className="mb-1.5 block text-[13px] font-bold text-[#334155]">Vista previa</span>
-                <div className="flex h-[110px] items-center rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-2">
+                <span className="mb-1.5 block text-[13px] font-bold text-primary">Vista previa</span>
+                <div className="flex h-[110px] items-center rounded-xl border border-dashed border-border-control bg-muted p-2">
                   {ticketForm.logo_path
                     ? <img src={`file:///${String(ticketForm.logo_path).replaceAll('\\', '/')}`} alt="Logotipo" className="max-h-[84px] max-w-[260px] object-contain" onError={(e: any) => { e.currentTarget.style.display = 'none'; }} />
-                    : <span className="text-[13px] font-semibold text-[#64748B]">Sin logotipo seleccionado</span>}
+                    : <span className="text-[13px] font-semibold text-secondary">Sin logotipo seleccionado</span>}
                 </div>
               </div>
             </div>
@@ -237,7 +251,7 @@ export default function SettingsPage({ onSettingsChanged }: any) {
         {tab === 'Impresora' && (
           <div className="max-w-[720px]">
             <SectionTitle>Impresora de tickets</SectionTitle>
-            <p className="mt-1 mb-4 text-[13px] font-semibold text-[#64748B]">Selecciona una impresora instalada en Windows (USB o red). Snack Pro detecta solo impresoras instaladas en Windows.</p>
+            <p className="mt-1 mb-4 text-[13px] font-semibold text-secondary">Selecciona una impresora instalada en Windows (USB o red). Snack Pro detecta solo impresoras instaladas en Windows.</p>
             <div className="grid gap-3">
               <Field label="Modo de impresión">
                 <select className={inputCls} value={printerForm.mode || 'gdi'} onChange={e => setPrinterForm((p: any) => ({ ...p, mode: e.target.value }))}>
@@ -252,13 +266,13 @@ export default function SettingsPage({ onSettingsChanged }: any) {
                 </select>
               </Field>
               <div>
-                <span className="mb-1.5 block text-[13px] font-bold text-[#334155]">Detectadas</span>
-                <div className="max-h-[140px] overflow-auto rounded-xl border border-[#DCE5F0]">
+                <span className="mb-1.5 block text-[13px] font-bold text-primary">Detectadas</span>
+                <div className="max-h-[140px] overflow-auto rounded-xl border border-border">
                   {printers.length === 0 ? (
-                    <div className="px-3 py-3 text-[13px] font-semibold text-[#64748B]">No se detectaron impresoras instaladas en Windows. Conecta una USB y haz clic en "Buscar impresoras".</div>
+                    <div className="px-3 py-3 text-[13px] font-semibold text-secondary">No se detectaron impresoras instaladas en Windows. Conecta una USB y haz clic en "Buscar impresoras".</div>
                   ) : printers.map((n: string) => (
                     <button key={n} onClick={() => setPrinterForm((p: any) => ({ ...p, name: n }))}
-                      className={`block w-full px-3 py-2 text-left text-[13px] font-bold cursor-pointer hover:bg-[#FFEDD5] ${printerForm.name === n ? 'bg-[#FFEDD5]' : 'bg-white'}`}>
+                      className={`block w-full px-3 py-2 text-left text-[13px] font-bold cursor-pointer hover:bg-accent-muted ${printerForm.name === n ? 'bg-accent-muted' : 'bg-white'}`}>
                       [Windows] {n}
                     </button>
                   ))}
@@ -273,16 +287,16 @@ export default function SettingsPage({ onSettingsChanged }: any) {
               <Field label="Margen (mm)">
                 <input type="number" min="0" max="20" step="0.5" className={inputCls} value={printerForm.margin_mm ?? 2} onChange={e => setPrinterForm((p: any) => ({ ...p, margin_mm: e.target.value }))} />
               </Field>
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-[#334155]">
-                <input type="checkbox" checked={!!printerForm.auto_print} onChange={e => setPrinterForm((p: any) => ({ ...p, auto_print: e.target.checked }))} className="h-4 w-4 accent-[#2563EB]" />
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-primary">
+                <input type="checkbox" checked={!!printerForm.auto_print} onChange={e => setPrinterForm((p: any) => ({ ...p, auto_print: e.target.checked }))} className="h-4 w-4 accent-accent" />
                 Imprimir ticket automáticamente al cobrar
               </label>
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-[#334155]">
-                <input type="checkbox" disabled={printerForm.mode !== 'gdi'} checked={!!printerForm.print_logo} onChange={e => setPrinterForm((p: any) => ({ ...p, print_logo: e.target.checked }))} className="h-4 w-4 accent-[#2563EB]" />
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-primary">
+                <input type="checkbox" disabled={printerForm.mode !== 'gdi'} checked={!!printerForm.print_logo} onChange={e => setPrinterForm((p: any) => ({ ...p, print_logo: e.target.checked }))} className="h-4 w-4 accent-accent" />
                 Incluir logotipo en ticket (modo gráfico Windows)
               </label>
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-[#334155]">
-                <input type="checkbox" checked={!!printerForm.open_cash_drawer} onChange={e => setPrinterForm((p: any) => ({ ...p, open_cash_drawer: e.target.checked }))} className="h-4 w-4 accent-[#2563EB]" />
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-primary">
+                <input type="checkbox" checked={!!printerForm.open_cash_drawer} onChange={e => setPrinterForm((p: any) => ({ ...p, open_cash_drawer: e.target.checked }))} className="h-4 w-4 accent-accent" />
                 Abrir cajón de dinero al cobrar en efectivo
               </label>
             </div>
@@ -298,32 +312,32 @@ export default function SettingsPage({ onSettingsChanged }: any) {
         {tab === 'Extras' && (
           <div className="max-w-[720px]">
             <SectionTitle>Impuestos</SectionTitle>
-            <p className="mt-1 mb-3 text-[13px] font-semibold text-[#64748B]">Activa o ajusta el porcentaje de impuesto según el régimen de tu negocio.</p>
+            <p className="mt-1 mb-3 text-[13px] font-semibold text-secondary">Activa o ajusta el porcentaje de impuesto según el régimen de tu negocio.</p>
             <div className="grid gap-3">
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-[#334155]">
-                <input type="checkbox" checked={!!taxForm.enabled} onChange={e => setTaxForm((p: any) => ({ ...p, enabled: e.target.checked }))} className="h-4 w-4 accent-[#2563EB]" />
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-primary">
+                <input type="checkbox" checked={!!taxForm.enabled} onChange={e => setTaxForm((p: any) => ({ ...p, enabled: e.target.checked }))} className="h-4 w-4 accent-accent" />
                 Habilitar impuesto
               </label>
               <Field label="Tasa (%)">
                 <input type="number" min="0" max="100" step="0.01" className={inputCls} value={taxForm.rate ?? 0} onChange={e => setTaxForm((p: any) => ({ ...p, rate: e.target.value }))} />
               </Field>
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-[#334155]">
-                <input type="checkbox" checked={!!taxForm.included_in_price} onChange={e => setTaxForm((p: any) => ({ ...p, included_in_price: e.target.checked }))} className="h-4 w-4 accent-[#2563EB]" />
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-primary">
+                <input type="checkbox" checked={!!taxForm.included_in_price} onChange={e => setTaxForm((p: any) => ({ ...p, included_in_price: e.target.checked }))} className="h-4 w-4 accent-accent" />
                 El precio ya incluye impuesto
               </label>
             </div>
             <div className="mt-4"><Btn variant="success" size="lg" icon={<Save size={16} />} onClick={saveTax}>Guardar configuración de impuestos</Btn></div>
 
-            <div className="mt-6 border-t border-[#DCE5F0] pt-4">
+            <div className="mt-6 border-t border-border pt-4">
               <SectionTitle>Notificaciones</SectionTitle>
-              <p className="mt-1 mb-3 text-[13px] font-semibold text-[#64748B]">Elige qué avisos quieres ver en la pantalla Resumen. Si desactivas un aviso, su lista deja de mostrarse.</p>
+              <p className="mt-1 mb-3 text-[13px] font-semibold text-secondary">Elige qué avisos quieres ver en la pantalla Resumen. Si desactivas un aviso, su lista deja de mostrarse.</p>
               <div className="grid gap-3">
-                <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-[#334155]">
-                  <input type="checkbox" checked={!!notifForm.low_stock} onChange={e => setNotifForm((p: any) => ({ ...p, low_stock: e.target.checked }))} className="h-4 w-4 accent-[#2563EB]" />
+                <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-primary">
+                  <input type="checkbox" checked={!!notifForm.low_stock} onChange={e => setNotifForm((p: any) => ({ ...p, low_stock: e.target.checked }))} className="h-4 w-4 accent-accent" />
                   Avisar productos con existencia en el stock mínimo
                 </label>
-                <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-[#334155]">
-                  <input type="checkbox" checked={!!notifForm.expiry} onChange={e => setNotifForm((p: any) => ({ ...p, expiry: e.target.checked }))} className="h-4 w-4 accent-[#2563EB]" />
+                <label className="flex cursor-pointer items-center gap-2 text-[13px] font-bold text-primary">
+                  <input type="checkbox" checked={!!notifForm.expiry} onChange={e => setNotifForm((p: any) => ({ ...p, expiry: e.target.checked }))} className="h-4 w-4 accent-accent" />
                   Avisar productos próximos a caducar o vencidos
                 </label>
               </div>
@@ -335,13 +349,13 @@ export default function SettingsPage({ onSettingsChanged }: any) {
         {tab === 'Acerca de' && (
           <div className="max-w-[720px]">
             <SectionTitle>Acerca de Snack Pro</SectionTitle>
-            <p className="mt-1 mb-4 text-[13px] font-semibold text-[#64748B]">Información del software y contacto.</p>
+            <p className="mt-1 mb-4 text-[13px] font-semibold text-secondary">Información del software y contacto.</p>
             <div className="grid gap-3">
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-[13px] font-semibold text-[#475569]">
+              <div className="rounded-xl border border-border bg-muted p-4 text-[13px] font-semibold text-primary">
                 <div>Snack Pro — Sistema punto de venta</div>
                 <div className="mt-1">Versión: {appVersion || '1.0.3'}</div>
               </div>
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-[13px] font-semibold text-[#475569]">
+              <div className="rounded-xl border border-border bg-muted p-4 text-[13px] font-semibold text-primary">
                 <div>Software desarrollado por Nathanael Pacheco</div>
                 <div className="mt-1">Para contactarnos, comunícate al WhatsApp: 986 110 7921</div>
               </div>
@@ -352,8 +366,8 @@ export default function SettingsPage({ onSettingsChanged }: any) {
         {tab === 'Respaldos' && (
           <div className="max-w-[720px]">
             <SectionTitle>Datos y respaldos</SectionTitle>
-            <p className="mt-1 mb-4 text-[13px] font-semibold text-[#64748B]">Genera copias de seguridad de tus productos, ventas y caja, o restaura un respaldo previo.</p>
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-[13px] font-semibold break-all text-[#475569]">
+            <p className="mt-1 mb-4 text-[13px] font-semibold text-secondary">Genera copias de seguridad de tus productos, ventas y caja, o restaura un respaldo previo.</p>
+            <div className="rounded-xl border border-border bg-muted p-3 text-[13px] font-semibold break-all text-primary">
               Base de datos local: {dbPathState || '...'}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -361,14 +375,14 @@ export default function SettingsPage({ onSettingsChanged }: any) {
               <Btn variant="secondary" size="lg" icon={<FolderOpen size={16} />} onClick={() => invoke('app:openFolder', dataDirState).catch(() => {})}>Abrir carpeta de datos</Btn>
               <Btn variant="orange" size="lg" icon={<Database size={16} />} onClick={restoreBackup}>Restaurar respaldo...</Btn>
             </div>
-            <p className="mt-3 text-[13px] font-semibold text-[#64748B]">Los respaldos guardan toda tu información local. La restauración crea una copia previa automática antes de reemplazar la base.</p>
+            <p className="mt-3 text-[13px] font-semibold text-secondary">Los respaldos guardan toda tu información local. La restauración crea una copia previa automática antes de reemplazar la base.</p>
           </div>
         )}
       </Card>
 
       {preview !== null && (
         <Modal title="Vista previa de ticket" onClose={() => setPreview(null)}>
-          <pre className="max-h-[58vh] overflow-auto rounded-xl border border-[#DCE5F0] bg-white p-4 font-mono text-[16px] leading-snug whitespace-pre">{preview}</pre>
+          <pre className="max-h-[58vh] overflow-auto rounded-xl border border-border bg-white p-4 font-mono text-[16px] leading-snug whitespace-pre">{preview}</pre>
           <div className="mt-4 flex justify-end"><Btn variant="secondary" onClick={() => setPreview(null)}>Cerrar</Btn></div>
         </Modal>
       )}

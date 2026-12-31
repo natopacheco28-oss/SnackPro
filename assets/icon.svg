@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF9E42" />
+      <stop offset="50%" stop-color="#FF5A2B" />
+      <stop offset="100%" stop-color="#E8332A" />
+    </linearGradient>
+    <linearGradient id="goldSnack" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE57F" />
+      <stop offset="100%" stop-color="#FF9800" />
+    </linearGradient>
+    <linearGradient id="boxFaceLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF8A3D" />
+      <stop offset="100%" stop-color="#FF5123" />
+    </linearGradient>
+    <linearGradient id="boxFaceRight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4D1F82" />
+      <stop offset="100%" stop-color="#280B52" />
+    </linearGradient>
+    <linearGradient id="boxInside" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1A0736" />
+      <stop offset="100%" stop-color="#3C1466" />
+    </linearGradient>
+    <linearGradient id="starGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF275" />
+      <stop offset="100%" stop-color="#FFA000" />
+    </linearGradient>
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#3D0014" flood-opacity="0.25" />
+    </filter>
+  </defs>
+
+  <rect x="28" y="28" width="456" height="456" rx="112" fill="url(#bgGrad)" />
+  <rect x="32" y="32" width="448" height="448" rx="108" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="4" />
+
+  <g filter="url(#softShadow)" transform="translate(10, 8)">
+    <path d="M124 186 L110 178 L124 170 L132 156 L140 170 L154 178 L140 186 L132 200 Z" fill="#FFE082" opacity="0.85" />
+    <path d="M380 220 L370 214 L380 208 L386 198 L392 208 L402 214 L392 220 L386 230 Z" fill="#FFE082" opacity="0.85" />
+    <path d="M180 148 L170 118" stroke="#FFE082" stroke-width="8" stroke-linecap="round" opacity="0.75" />
+    <path d="M216 140 L224 112" stroke="#FFE082" stroke-width="8" stroke-linecap="round" opacity="0.75" />
+    <path d="M312 138 L328 116" stroke="#FFE082" stroke-width="8" stroke-linecap="round" opacity="0.75" />
+
+    <path d="M164 212 L202 144 C205 138, 214 136, 220 140 L236 148 C242 152, 244 160, 240 166 L202 234 Z" fill="url(#goldSnack)" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <path d="M202 144 L212 150 L188 196" stroke="#FFF9C4" stroke-width="4" stroke-linecap="round" opacity="0.6" />
+    <path d="M216 200 L242 120 C244 114, 252 110, 259 113 L274 118 C281 120, 285 128, 283 135 L254 220 Z" fill="url(#goldSnack)" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <path d="M246 220 L280 114 C283 106, 292 102, 300 105 L318 111 C326 114, 330 123, 327 131 L290 230 Z" fill="url(#goldSnack)" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <path d="M280 114 L294 119 L268 192" stroke="#FFF9C4" stroke-width="5" stroke-linecap="round" opacity="0.7" />
+    <path d="M284 214 L334 148 C339 142, 348 141, 354 146 L368 156 C374 161, 375 170, 370 176 L318 240 Z" fill="url(#goldSnack)" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+
+    <polygon points="144 218, 252 238, 354 214, 272 268, 154 246" fill="url(#boxInside)" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <path d="M154 246 L254 268 L254 374 L170 338 Z" fill="url(#boxFaceLeft)" stroke="#200B3B" stroke-width="10" stroke-linejoin="round" />
+    <path d="M254 268 L354 214 L340 310 L254 374 Z" fill="url(#boxFaceRight)" stroke="#200B3B" stroke-width="10" stroke-linejoin="round" />
+    <polygon points="154 246, 122 216, 186 196, 204 220" fill="#FF8A3D" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <polygon points="204 220, 254 268, 192 278, 154 246" fill="#FFA726" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <polygon points="272 268, 354 214, 374 242, 318 266" fill="#5E299C" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+    <polygon points="254 268, 318 266, 354 214, 288 248" fill="#7B3AB8" stroke="#200B3B" stroke-width="8" stroke-linejoin="round" />
+
+    <g transform="translate(262, 304)">
+      <path d="M42 0 L54 28 L84 32 L62 54 L68 84 L42 70 L16 84 L22 54 L0 32 L30 28 Z" fill="#200B3B" stroke="#200B3B" stroke-width="12" stroke-linejoin="round" />
+      <path d="M42 0 L54 28 L84 32 L62 54 L68 84 L42 70 L16 84 L22 54 L0 32 L30 28 Z" fill="url(#starGrad)" stroke="#200B3B" stroke-width="6" stroke-linejoin="round" />
+      <path d="M33 34 L39 40 L52 27" fill="none" stroke="#200B3B" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="42" y="58" font-family="Segoe UI, Arial Black, sans-serif" font-size="14" font-weight="900" fill="#200B3B" text-anchor="middle" letter-spacing="0.5">PRO</text>
+    </g>
+  </g>
+</svg>

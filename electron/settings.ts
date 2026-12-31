@@ -18,6 +18,7 @@ export const DEFAULTS: any = {
   security: { hwid: '', master_key_hash: '', master_key_initialized: false, last_hwid_check: '' },
   app: { db_version: 0, installed_at: '' },
   login: { remember: false, saved_username: '', saved_password: '' },
+  network: { port: 5510, token: '1208' },
 };
 
 function merge(defaults: any, data: any): any {

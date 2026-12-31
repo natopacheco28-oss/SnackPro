@@ -152,6 +152,52 @@ CREATE TABLE IF NOT EXISTS app_state (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS waiters (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'mesero',
+    pin_hash TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS restaurant_tables (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    seats INTEGER NOT NULL DEFAULT 4,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS comandas (
+    id INTEGER PRIMARY KEY,
+    folio TEXT UNIQUE,
+    table_name TEXT,
+    note TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pendiente',
+    waiter_id INTEGER,
+    created_by_id INTEGER,
+    created_by_role TEXT,
+    customer_id INTEGER,
+    customer_name TEXT,
+    customer_phone TEXT,
+    customer_points REAL DEFAULT 0,
+    items_text TEXT DEFAULT '',
+    device TEXT DEFAULT '',
+    kitchen_id INTEGER,
+    kitchen_user TEXT,
+    sale_id INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS comanda_items (
+    id INTEGER PRIMARY KEY,
+    comanda_id INTEGER NOT NULL REFERENCES comandas(id),
+    product_id INTEGER,
+    name TEXT NOT NULL,
+    qty REAL NOT NULL DEFAULT 1,
+    note TEXT DEFAULT '',
+    unit_price REAL DEFAULT 0,
+    line_total REAL DEFAULT 0
+);
 `;
 
 function legacyCandidates(row: any, password: string): string[] {

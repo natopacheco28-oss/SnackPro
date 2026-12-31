@@ -54,27 +54,27 @@ function SuggestionsModal({ onClose, onBuy }: any) {
 
   return (
     <Modal title="Sugerencias de compra" onClose={onClose} wide>
-      <p className="mb-3 text-[13px] font-semibold text-[#64748B]">
+      <p className="mb-3 text-[13px] font-semibold text-secondary">
         Productos con existencia en el mínimo o por debajo. La cantidad sugerida rellena al doble del mínimo.
       </p>
-      {rows === null && <div className="py-6 text-center text-[13px] font-bold text-[#64748B]">Cargando...</div>}
+      {rows === null && <div className="py-6 text-center text-[13px] font-bold text-secondary">Cargando...</div>}
       {rows !== null && list.length === 0 && (
-        <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-4 text-center text-[13px] font-bold text-[#15803D]">
+        <div className="rounded-xl border border-success bg-success-muted px-3 py-4 text-center text-[13px] font-bold text-status-success">
           Ningún producto está por debajo del mínimo.
         </div>
       )}
       {list.length > 0 && (
-        <div className="max-h-[46vh] overflow-auto rounded-xl border border-[#D7E2EF]">
+        <div className="max-h-[46vh] overflow-auto rounded-xl border border-border">
           <table className="w-full border-collapse text-left text-[13px]">
-            <thead className="sticky top-0"><tr className="bg-[#0F1E33]">{['SKU', 'Producto', 'Existencia', 'Mínimo', 'Sugerido', 'Costo aprox.', ''] .map((h, i) => <th key={i} className="px-2 py-2 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
+            <thead className="sticky top-0"><tr className="bg-inverted">{['SKU', 'Producto', 'Existencia', 'Mínimo', 'Sugerido', 'Costo aprox.', ''] .map((h, i) => <th key={i} className="px-2 py-2 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
             <tbody>
               {list.map((r: any) => (
-                <tr key={r.id} className="border-b border-[#EDF2F7] bg-white">
+                <tr key={r.id} className="border-b border-border bg-white">
                   <td className="px-2 py-2">{r.sku}</td>
                   <td className="max-w-[220px] truncate px-2 py-2 font-bold" title={r.name}>{r.name}</td>
                   <td className="px-2 py-2 text-right">{num(r.stock)}</td>
                   <td className="px-2 py-2 text-right">{num(r.min_stock)}</td>
-                  <td className="px-2 py-2 text-right font-black text-[#B45309]">{num(r.suggested)} {r.unit}</td>
+                  <td className="px-2 py-2 text-right font-black text-status-warning">{num(r.suggested)} {r.unit}</td>
                   <td className="px-2 py-2 text-right">{money(r.est_cost)}</td>
                   <td className="px-2 py-2 text-right">{onBuy ? <Btn size="sm" variant="secondary" onClick={() => onBuy(r)}>Comprar</Btn> : null}</td>
                 </tr>
@@ -85,7 +85,7 @@ function SuggestionsModal({ onClose, onBuy }: any) {
       )}
       {list.length > 0 && (
         <div className="mt-3 flex items-center justify-between gap-2">
-          <span className="text-[13px] font-black text-[#0F1E33]">Costo aproximado: {money(total)}</span>
+          <span className="text-[13px] font-black text-primary">Costo aproximado: {money(total)}</span>
           <span className="flex gap-2">
             <Btn variant="secondary" onClick={copyList}>Copiar lista</Btn>
             <Btn variant="secondary" disabled={busy} onClick={printList}>{busy ? 'Enviando...' : 'Imprimir lista'}</Btn>
@@ -126,20 +126,20 @@ export function DashboardPage({ refreshToken, settings }: any) {
     const key = d.toISOString().slice(0, 10);
     const row = salesDay.find((r: any) => String(r.day) === key);
     const days = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
-    return { label: days[d.getDay()], value: Number(row?.total || 0), color: i === 6 ? '#F97316' : '#2563EB' };
+    return { label: days[d.getDay()], value: Number(row?.total || 0), color: i === 6 ? '#C2410C' : '#0F766E' };
   });
-  const cmap: Record<string, string> = { Efectivo: '#059669', Tarjeta: '#2563EB', Transferencia: '#F97316' };
+  const cmap: Record<string, string> = { Efectivo: '#15803D', Tarjeta: '#0F766E', Transferencia: '#C2410C' };
   const parts = payments.filter(p => Number(p.tot || 0) > 0).map(p => ({ label: p.payment_method, value: Number(p.tot), color: cmap[p.payment_method] || '#7C3AED' }));
   const totPay = parts.reduce((s, p) => s + p.value, 0);
 
   return (
     <div className="flex h-full flex-col gap-2 overflow-hidden p-3">
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
-        <KpiCard label="Ventas de hoy" value={money(metrics?.sales_today)} accent="#059669" icon={<span className="text-lg font-black">$</span>} />
-        <KpiCard label="Tickets de hoy" value={num(metrics?.tickets_today)} accent="#2563EB" icon={<span className="text-lg font-black">#</span>} />
+        <KpiCard label="Ventas de hoy" value={money(metrics?.sales_today)} accent="#15803D" icon={<span className="text-lg font-black">$</span>} />
+        <KpiCard label="Tickets de hoy" value={num(metrics?.tickets_today)} accent="#0F766E" icon={<span className="text-lg font-black">#</span>} />
         <KpiCard label="Productos activos" value={num(metrics?.products)} accent="#7C3AED" icon={<span className="text-lg font-black">▦</span>} />
-        <KpiCard label="Valor inventario" value={money(metrics?.inventory_value)} accent="#F97316" icon={<span className="text-lg font-black">$</span>} />
-        <KpiCard label="Alertas de stock" value={lowStockOn ? num(metrics?.low_stock) : '—'} accent="#DC2626" icon={<span className="text-lg font-black">!</span>} />
+        <KpiCard label="Valor inventario" value={money(metrics?.inventory_value)} accent="#C2410C" icon={<span className="text-lg font-black">$</span>} />
+        <KpiCard label="Alertas de stock" value={lowStockOn ? num(metrics?.low_stock) : '—'} accent="#B91C1C" icon={<span className="text-lg font-black">!</span>} />
       </div>
 
       <div className="grid gap-3.5 lg:grid-cols-5">
@@ -150,7 +150,7 @@ export function DashboardPage({ refreshToken, settings }: any) {
         <Card className="min-h-[255px] p-4 lg:col-span-2">
           <SectionTitle>Métodos de pago</SectionTitle>
           <DonutChart parts={parts} centerTop={money(totPay)} centerBottom="TOTAL VENDIDO" />
-          <div className="text-center text-xs font-bold text-[#475569]">
+          <div className="text-center text-xs font-bold text-primary">
             {parts.length ? parts.map(p => `${p.label}: ${money(p.value)}`).join('   ·   ') : 'Aún no hay ventas completadas.'}
           </div>
         </Card>
@@ -164,13 +164,13 @@ export function DashboardPage({ refreshToken, settings }: any) {
           </div>
           <div className="mt-2 overflow-auto">
             {!lowStockOn ? (
-              <div className="px-3 py-6 text-center text-[13px] font-semibold text-[#64748B]">Aviso desactivado en Configuración → Notificaciones.</div>
+              <div className="px-3 py-6 text-center text-[13px] font-semibold text-secondary">Aviso desactivado en Configuración → Notificaciones.</div>
             ) : (
             <table className="w-full border-collapse text-left text-[13px]">
-              <thead><tr className="bg-[#0F1E33]">{['SKU', 'Producto', 'Existencia', 'Mínimo'].map(h => <th key={h} className="px-2 py-2 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
+              <thead><tr className="bg-inverted">{['SKU', 'Producto', 'Existencia', 'Mínimo'].map(h => <th key={h} className="px-2 py-2 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
               <tbody>
-                {low.length === 0 && <tr><td colSpan={4} className="px-3 py-6 text-center text-[#64748B]">Sin alertas.</td></tr>}
-                {low.map((r: any, i: number) => <tr key={i} className="border-b border-[#EDF2F7] bg-white"><td className="px-2 py-2">{r.sku}</td><td className="max-w-[220px] truncate px-2 py-2 font-bold" title={r.name}>{r.name}</td><td className="px-2 py-2 text-right">{num(r.stock)}</td><td className="px-2 py-2 text-right">{num(r.min_stock)}</td></tr>)}
+                {low.length === 0 && <tr><td colSpan={4} className="px-3 py-6 text-center text-secondary">Sin alertas.</td></tr>}
+                {low.map((r: any, i: number) => <tr key={i} className="border-b border-border bg-white"><td className="px-2 py-2">{r.sku}</td><td className="max-w-[220px] truncate px-2 py-2 font-bold" title={r.name}>{r.name}</td><td className="px-2 py-2 text-right">{num(r.stock)}</td><td className="px-2 py-2 text-right">{num(r.min_stock)}</td></tr>)}
               </tbody>
             </table>
             )}
@@ -180,10 +180,10 @@ export function DashboardPage({ refreshToken, settings }: any) {
           <SectionTitle>Ventas recientes</SectionTitle>
           <div className="mt-2 overflow-auto">
             <table className="w-full border-collapse text-left text-[13px]">
-              <thead><tr className="bg-[#0F1E33]">{['Ticket', 'Fecha', 'Total', 'Pago', 'Estado'].map(h => <th key={h} className="px-2 py-2 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
+              <thead><tr className="bg-inverted">{['Ticket', 'Fecha', 'Total', 'Pago', 'Estado'].map(h => <th key={h} className="px-2 py-2 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
               <tbody>
-                {recent.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-[#64748B]">Sin ventas recientes.</td></tr>}
-                {recent.map((r: any, i: number) => <tr key={i} className="border-b border-[#EDF2F7] bg-white"><td className="px-2 py-2 font-bold">{r.ticket}</td><td className="px-2 py-2">{formatDatetimeEs(r.created_at)}</td><td className="px-2 py-2 text-right">{money(r.total)}</td><td className="px-2 py-2">{r.payment_method}</td><td className="px-2 py-2">{r.status}</td></tr>)}
+                {recent.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-secondary">Sin ventas recientes.</td></tr>}
+                {recent.map((r: any, i: number) => <tr key={i} className="border-b border-border bg-white"><td className="px-2 py-2 font-bold">{r.ticket}</td><td className="px-2 py-2">{formatDatetimeEs(r.created_at)}</td><td className="px-2 py-2 text-right">{money(r.total)}</td><td className="px-2 py-2">{r.payment_method}</td><td className="px-2 py-2">{r.status}</td></tr>)}
               </tbody>
             </table>
           </div>
@@ -192,26 +192,26 @@ export function DashboardPage({ refreshToken, settings }: any) {
       <Card className="min-h-[180px] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SectionTitle>Próximos a caducar (30 días)</SectionTitle>
-          <span className="text-xs font-semibold text-[#64748B]">Toma la fecha de caducidad de los lotes que entraron. Solo productos con existencia.</span>
+          <span className="text-xs font-semibold text-secondary">Toma la fecha de caducidad de los lotes que entraron. Solo productos con existencia.</span>
         </div>
         <div className="mt-2 overflow-auto">
           {!expiryOn ? (
-            <div className="px-3 py-6 text-center text-[13px] font-semibold text-[#64748B]">Aviso desactivado en Configuración → Notificaciones.</div>
+            <div className="px-3 py-6 text-center text-[13px] font-semibold text-secondary">Aviso desactivado en Configuración → Notificaciones.</div>
           ) : (
           <table className="w-full border-collapse text-left text-[13px]">
-            <thead><tr className="bg-[#0F1E33]">{['SKU', 'Producto', 'Existencia', 'Caducidad', 'Estado'].map(h => <th key={h} className="px-2 py-2 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
+            <thead><tr className="bg-inverted">{['SKU', 'Producto', 'Existencia', 'Caducidad', 'Estado'].map(h => <th key={h} className="px-2 py-2 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
             <tbody>
-              {expiring.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-[#64748B]">Nada por caducar en los próximos 30 días.</td></tr>}
+              {expiring.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-secondary">Nada por caducar en los próximos 30 días.</td></tr>}
               {expiring.map((r: any) => {
                 const d = Number(r.days_left);
                 const vencido = d < 0;
                 return (
-                  <tr key={r.id} className="border-b border-[#EDF2F7] bg-white">
+                  <tr key={r.id} className="border-b border-border bg-white">
                     <td className="px-2 py-2">{r.sku}</td>
                     <td className="max-w-[240px] truncate px-2 py-2 font-bold" title={r.name}>{r.name}</td>
                     <td className="px-2 py-2 text-right">{num(r.stock)} {r.unit || ''}</td>
                     <td className="px-2 py-2 whitespace-nowrap">{fmtDateEs(r.expiry_date)}</td>
-                    <td className={`px-2 py-2 font-bold ${vencido ? 'text-[#DC2626]' : 'text-[#B45309]'}`}>
+                    <td className={`px-2 py-2 font-bold ${vencido ? 'text-status-error' : 'text-status-warning'}`}>
                       {vencido ? `Vencido hace ${Math.abs(d)} día(s)` : d === 0 ? 'Caduca hoy' : `Vence en ${d} día(s)`}
                     </td>
                   </tr>
@@ -262,11 +262,11 @@ export function InventoryPage({ user, refreshToken }: any) {
       <Card className="min-h-0 flex-1 p-3">
         <div className="h-full overflow-auto">
           <table className="w-full border-collapse text-left text-[13px]">
-            <thead className="sticky top-0"><tr className="bg-[#0F1E33]">{['Fecha', 'Código', 'Producto', 'Tipo', 'Cantidad', 'Caducidad', 'Referencia', 'Notas'].map(h => <th key={h} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
+            <thead className="sticky top-0"><tr className="bg-inverted">{['Fecha', 'Código', 'Producto', 'Tipo', 'Cantidad', 'Caducidad', 'Referencia', 'Notas'].map(h => <th key={h} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-[#64748B]">Sin movimientos.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-secondary">Sin movimientos.</td></tr>}
               {rows.map((r: any, i: number) => (
-                <tr key={i} className="border-b border-[#EDF2F7] bg-white hover:bg-[#F8FAFC]">
+                <tr key={i} className="border-b border-border bg-white hover:bg-tint-hover">
                   <td className="px-2 py-2 whitespace-nowrap">{formatDatetimeEs(r.created_at)}</td><td className="px-2 py-2">{r.sku}</td>
                   <td className="max-w-[220px] truncate px-2 py-2 font-bold" title={r.name}>{r.name}</td><td className="px-2 py-2">{r.movement_type}</td>
                   <td className="px-2 py-2 text-right">{num(r.quantity)}</td>
@@ -293,7 +293,7 @@ export function InventoryPage({ user, refreshToken }: any) {
             <Field label="Cantidad"><input type="number" step="0.001" min="0.001" className={inputCls} value={qty} onChange={e => setQty(e.target.value)} /></Field>
             <Field label="Motivo"><input className={inputCls} value={note} onChange={e => setNote(e.target.value)} /></Field>
           </div>
-          {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{err}</div>}
+          {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold text-status-error">{err}</div>}
           <div className="mt-5 flex justify-end gap-2"><Btn variant="secondary" onClick={() => setShowForm(false)}>Cancelar</Btn><Btn variant="success" onClick={save}>Guardar</Btn></div>
         </Modal>
       )}
@@ -344,11 +344,11 @@ export function PurchasesPage({ user, refreshToken }: any) {
       <Card className="min-h-0 flex-1 p-3">
         <div className="h-full overflow-auto">
           <table className="w-full border-collapse text-left text-[13px]">
-            <thead className="sticky top-0"><tr className="bg-[#0F1E33]">{['ID', 'Fecha', 'Referencia', 'Proveedor', 'Total', 'Estado'].map(h => <th key={h} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
+            <thead className="sticky top-0"><tr className="bg-inverted">{['ID', 'Fecha', 'Referencia', 'Proveedor', 'Total', 'Estado'].map(h => <th key={h} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={6} className="px-3 py-8 text-center text-[#64748B]">Sin compras registradas.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={6} className="px-3 py-8 text-center text-secondary">Sin compras registradas.</td></tr>}
               {rows.map((r: any) => (
-                <tr key={r.id} className="border-b border-[#EDF2F7] bg-white hover:bg-[#F8FAFC]">
+                <tr key={r.id} className="border-b border-border bg-white hover:bg-tint-hover">
                   <td className="px-2 py-2">{r.id}</td><td className="px-2 py-2 whitespace-nowrap">{formatDatetimeEs(r.created_at)}</td>
                   <td className="px-2 py-2">{r.reference}</td><td className="max-w-[200px] truncate px-2 py-2 font-bold" title={r.supplier}>{r.supplier}</td>
                   <td className="px-2 py-2 text-right">{money(r.total)}</td><td className="px-2 py-2">{r.status}</td>
@@ -377,7 +377,7 @@ export function PurchasesPage({ user, refreshToken }: any) {
             <Field label="Costo unitario"><input type="number" step="0.01" min="0" className={inputCls} value={cost} onChange={e => setCost(e.target.value)} /></Field>
             <Field label="Caducidad de lo recibido (opcional)" hint="Solo para esta compra. No cambia la caducidad que ya tenía el producto."><input type="date" className={inputCls} value={expiry} onChange={e => setExpiry(e.target.value)} /></Field>
           </div>
-          {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{err}</div>}
+          {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold text-status-error">{err}</div>}
           <div className="mt-5 flex justify-end gap-2"><Btn variant="secondary" onClick={() => setShowForm(false)}>Cancelar</Btn><Btn variant="success" onClick={save}>Guardar</Btn></div>
         </Modal>
       )}
@@ -426,12 +426,12 @@ export function SuppliersPage({ user, refreshToken }: any) {
       <Card className="min-h-0 flex-1 p-3">
         <div className="h-full overflow-auto">
           <table className="w-full border-collapse text-left text-[13px]">
-            <thead className="sticky top-0"><tr className="bg-[#0F1E33]">{['ID', 'Nombre', 'Teléfono', 'Correo', 'Dirección'].map(h => <th key={h} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
+            <thead className="sticky top-0"><tr className="bg-inverted">{['ID', 'Nombre', 'Teléfono', 'Correo', 'Dirección'].map(h => <th key={h} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={5} className="px-3 py-8 text-center text-[#64748B]">Sin proveedores.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={5} className="px-3 py-8 text-center text-secondary">Sin proveedores.</td></tr>}
               {rows.map((r: any) => (
                 <tr key={r.id} onClick={() => setSelectedId(r.id)} onDoubleClick={() => setForm(r)}
-                  className={`cursor-pointer border-b border-[#EDF2F7] ${r.id === selectedId ? 'bg-[#FFEDD5]' : 'bg-white hover:bg-[#F8FAFC]'}`}>
+                  className={`cursor-pointer border-b border-border ${r.id === selectedId ? 'bg-accent-muted' : 'bg-white hover:bg-tint-hover'}`}>
                   <td className="px-2 py-2">{r.id}</td>
                   <td className="max-w-[240px] truncate px-2 py-2 font-bold" title={r.name}>{r.name}</td>
                   <td className="px-2 py-2">{r.phone || ''}</td><td className="max-w-[200px] truncate px-2 py-2" title={r.email || ''}>{r.email || ''}</td>
@@ -453,7 +453,7 @@ function ContactForm({ table, initial, onClose, onSaved, canEdit }: any) {
   const [f, setF] = useState({ name: initial?.name || '', phone: initial?.phone || '', email: initial?.email || '', address: initial?.address || '', notes: initial?.notes || '' });
   const [err, setErr] = useState('');
   if (!canEdit) {
-    return <Modal title="Permisos" onClose={onClose}><p className="font-semibold text-[#475569]">No tienes permisos para administrar contactos.</p><div className="mt-4 flex justify-end"><Btn variant="secondary" onClick={onClose}>Cerrar</Btn></div></Modal>;
+    return <Modal title="Permisos" onClose={onClose}><p className="font-semibold text-primary">No tienes permisos para administrar contactos.</p><div className="mt-4 flex justify-end"><Btn variant="secondary" onClick={onClose}>Cerrar</Btn></div></Modal>;
   }
   async function save() {
     if (!f.name.trim()) { setErr('El nombre es obligatorio.'); return; }
@@ -469,7 +469,7 @@ function ContactForm({ table, initial, onClose, onSaved, canEdit }: any) {
           </Field>
         ))}
       </div>
-      {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{err}</div>}
+      {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold text-status-error">{err}</div>}
       <div className="mt-5 flex justify-end gap-2"><Btn variant="secondary" onClick={onClose}>Cancelar</Btn><Btn variant="success" onClick={save}>Guardar</Btn></div>
     </Modal>
   );
@@ -542,31 +542,31 @@ export function CashPage({ refreshToken }: any) {
       </div>
 
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-3">
-        <KpiCard label="Estado de caja" value={open ? 'ABIERTA' : 'CERRADA'} accent={open ? '#059669' : '#64748B'} icon={<span className="font-black">{open ? '●' : '○'}</span>} />
-        <KpiCard label="Fondo inicial" value={money(opening)} accent="#475569" icon={<span className="font-black">$</span>} />
-        <KpiCard label="Ventas en efectivo" value={money(sales)} accent="#059669" icon={<span className="font-black">$</span>} />
-        <KpiCard label="Ingresos (Entradas)" value={money(incomes)} accent="#2563EB" icon={<span className="font-black">↓</span>} />
-        <KpiCard label="Salidas (Retiros)" value={money(expenses)} accent="#DC2626" icon={<span className="font-black">↑</span>} />
-        <KpiCard label="Total en caja (Esperado)" value={money(expected)} accent="#F97316" icon={<span className="font-black">$</span>} />
+        <KpiCard label="Estado de caja" value={open ? 'ABIERTA' : 'CERRADA'} accent={open ? '#15803D' : '#64748B'} icon={<span className="font-black">{open ? '●' : '○'}</span>} />
+        <KpiCard label="Fondo inicial" value={money(opening)} accent="#6B625A" icon={<span className="font-black">$</span>} />
+        <KpiCard label="Ventas en efectivo" value={money(sales)} accent="#15803D" icon={<span className="font-black">$</span>} />
+        <KpiCard label="Ingresos (Entradas)" value={money(incomes)} accent="#0F766E" icon={<span className="font-black">↓</span>} />
+        <KpiCard label="Salidas (Retiros)" value={money(expenses)} accent="#B91C1C" icon={<span className="font-black">↑</span>} />
+        <KpiCard label="Total en caja (Esperado)" value={money(expected)} accent="#C2410C" icon={<span className="font-black">$</span>} />
       </div>
 
       <div className="grid gap-3.5 lg:grid-cols-7">
         <Card className="min-h-[270px] p-4 lg:col-span-3">
           <SectionTitle>Ingresos y salidas del turno</SectionTitle>
-          <p className="mt-1 text-xs font-semibold text-[#64748B]">Comparativo entre fondo inicial, ventas, entradas y salidas</p>
+          <p className="mt-1 text-xs font-semibold text-secondary">Comparativo entre fondo inicial, ventas, entradas y salidas</p>
           <div className="h-[170px]"><BarChart data={[
-            { label: 'Fondo', value: opening, color: '#475569' },
-            { label: 'Ventas', value: sales, color: '#059669' },
-            { label: 'Entradas', value: incomes, color: '#2563EB' },
-            { label: 'Salidas', value: expenses, color: '#DC2626' },
+            { label: 'Fondo', value: opening, color: '#6B625A' },
+            { label: 'Ventas', value: sales, color: '#15803D' },
+            { label: 'Entradas', value: incomes, color: '#0F766E' },
+            { label: 'Salidas', value: expenses, color: '#B91C1C' },
           ]} /></div>
-          <p className="text-xs font-semibold text-[#64748B]">{open ? 'Comparativo actualizado de la sesión de caja en curso.' : 'Abre una caja para comenzar a registrar movimientos.'}</p>
+          <p className="text-xs font-semibold text-secondary">{open ? 'Comparativo actualizado de la sesión de caja en curso.' : 'Abre una caja para comenzar a registrar movimientos.'}</p>
         </Card>
         <Card className="min-h-[270px] p-4 lg:col-span-2">
           <SectionTitle>Balance ingresos vs salidas</SectionTitle>
-          <p className="mt-1 text-xs font-semibold text-[#64748B]">Proporción de flujo de efectivo en caja</p>
-          <DonutChart parts={open ? [{ label: 'Ingresos', value: sales + incomes, color: '#059669' }, { label: 'Salidas', value: expenses, color: '#DC2626' }] : []} centerTop={open ? money(expected) : ''} centerBottom={open ? 'EN CAJA' : ''} />
-          <div className="text-center text-xs font-bold text-[#334155]">
+          <p className="mt-1 text-xs font-semibold text-secondary">Proporción de flujo de efectivo en caja</p>
+          <DonutChart parts={open ? [{ label: 'Ingresos', value: sales + incomes, color: '#15803D' }, { label: 'Salidas', value: expenses, color: '#B91C1C' }] : []} centerTop={open ? money(expected) : ''} centerBottom={open ? 'EN CAJA' : ''} />
+          <div className="text-center text-xs font-bold text-primary">
             {open && (sales + incomes + expenses) > 0
               ? `Ingresos: ${money(sales + incomes)} (${Math.round(((sales + incomes) / (sales + incomes + expenses)) * 100)}%)   ·   Salidas: ${money(expenses)} (${Math.round((expenses / (sales + incomes + expenses)) * 100)}%)`
               : open ? 'Sin movimientos registrados en esta sesión.' : 'Abre caja para visualizar la gráfica de balance.'}
@@ -574,12 +574,12 @@ export function CashPage({ refreshToken }: any) {
         </Card>
         <Card className="min-h-[270px] p-4 lg:col-span-2">
           <SectionTitle>Resumen del turno</SectionTitle>
-          <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-black ${open ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{open ? 'SESIÓN DE CAJA ACTIVA' : 'Sin sesión abierta'}</span>
+          <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-black ${open ? 'bg-success-muted text-status-success' : 'bg-muted text-primary'}`}>{open ? 'SESIÓN DE CAJA ACTIVA' : 'Sin sesión abierta'}</span>
           <div className="mt-3 grid gap-2">
             {detail.map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5">
-                <span className="text-xs font-bold text-[#475569]">{k}</span>
-                <span className="text-[13px] font-black text-[#0F1E33]">{v}</span>
+              <div key={k} className="flex items-center justify-between rounded-lg border border-border bg-muted px-3 py-1.5">
+                <span className="text-xs font-bold text-primary">{k}</span>
+                <span className="text-[13px] font-black text-primary">{v}</span>
               </div>
             ))}
           </div>
@@ -590,16 +590,16 @@ export function CashPage({ refreshToken }: any) {
         <SectionTitle>Movimientos de caja</SectionTitle>
         <div className="mt-2 overflow-auto">
           <table className="w-full border-collapse text-left text-[13px]">
-            <thead><tr className="bg-[#0F1E33]">{['Fecha', 'Tipo', 'Importe', 'Descripción'].map(h => <th key={h} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
+            <thead><tr className="bg-inverted">{['Fecha', 'Tipo', 'Importe', 'Descripción'].map(h => <th key={h} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
             <tbody>
-              {moves.length === 0 && <tr><td colSpan={4} className="px-3 py-8 text-center text-[#64748B]">Sin movimientos.</td></tr>}
+              {moves.length === 0 && <tr><td colSpan={4} className="px-3 py-8 text-center text-secondary">Sin movimientos.</td></tr>}
               {moves.map((m: any, i: number) => {
                 const out = ['Retiro', 'Salida'].includes(m.movement_type);
                 return (
-                  <tr key={i} className="border-b border-[#EDF2F7] bg-white">
+                  <tr key={i} className="border-b border-border bg-white">
                     <td className="px-2 py-2 whitespace-nowrap">{formatDatetimeEs(m.created_at)}</td>
-                    <td className={`px-2 py-2 font-bold ${out ? 'text-[#DC2626]' : 'text-[#059669]'}`}>{m.movement_type}</td>
-                    <td className={`px-2 py-2 text-right font-bold ${out ? 'text-[#DC2626]' : 'text-[#059669]'}`}>{money(m.amount)}</td>
+                    <td className={`px-2 py-2 font-bold ${out ? 'text-status-error' : 'text-status-success'}`}>{m.movement_type}</td>
+                    <td className={`px-2 py-2 text-right font-bold ${out ? 'text-status-error' : 'text-status-success'}`}>{money(m.amount)}</td>
                     <td className="max-w-[320px] truncate px-2 py-2" title={m.description || ''}>{m.description || ''}</td>
                   </tr>
                 );
@@ -617,7 +617,7 @@ export function CashPage({ refreshToken }: any) {
             </Field>
             {form.type === 'move' && <Field label="Descripción"><input className={inputCls} value={desc} onChange={e => setDesc(e.target.value)} /></Field>}
           </div>
-          {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{err}</div>}
+          {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold text-status-error">{err}</div>}
           <div className="mt-5 flex justify-end gap-2"><Btn variant="secondary" onClick={() => setForm(null)}>Cancelar</Btn><Btn variant="success" onClick={submit}>Guardar</Btn></div>
         </Modal>
       )}
@@ -665,12 +665,12 @@ export function ReportsPage({ user, refreshToken, onChanged }: any) {
       <Card className="min-h-0 flex-1 p-3">
         <div className="h-full overflow-auto">
           <table className="w-full border-collapse text-left text-[13px]">
-            <thead className="sticky top-0"><tr className="bg-[#0F1E33]">{['ID', 'Ticket', 'Fecha', 'Subtotal', 'Descuento', 'Impuesto', 'Total', 'Pago', 'Estado'].map(h => <th key={h} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
+            <thead className="sticky top-0"><tr className="bg-inverted">{['ID', 'Ticket', 'Fecha', 'Subtotal', 'Descuento', 'Impuesto', 'Total', 'Pago', 'Estado'].map(h => <th key={h} className="px-2 py-2.5 text-[11px] font-extrabold tracking-wider text-white uppercase">{h}</th>)}</tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={9} className="px-3 py-8 text-center text-[#64748B]">Sin ventas.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={9} className="px-3 py-8 text-center text-secondary">Sin ventas.</td></tr>}
               {rows.map((r: any) => (
                 <tr key={r.id} onClick={() => setSelectedId(r.id)}
-                  className={`cursor-pointer border-b border-[#EDF2F7] ${r.id === selectedId ? 'bg-[#FFEDD5]' : 'bg-white hover:bg-[#F8FAFC]'}`}>
+                  className={`cursor-pointer border-b border-border ${r.id === selectedId ? 'bg-accent-muted' : 'bg-white hover:bg-tint-hover'}`}>
                   <td className="px-2 py-2">{r.id}</td><td className="px-2 py-2 font-bold">{r.ticket}</td>
                   <td className="px-2 py-2 whitespace-nowrap">{formatDatetimeEs(r.created_at)}</td>
                   <td className="px-2 py-2 text-right">{money(r.subtotal)}</td><td className="px-2 py-2 text-right">{money(r.discount)}</td>
@@ -684,12 +684,12 @@ export function ReportsPage({ user, refreshToken, onChanged }: any) {
       </Card>
       {cancelOpen && (
         <Modal title="Cancelar venta" onClose={() => setCancelOpen(false)}>
-          <p className="mb-3 text-[13px] font-semibold text-[#475569]">La venta seleccionada se marcará como cancelada y sus productos regresarán al inventario.</p>
+          <p className="mb-3 text-[13px] font-semibold text-primary">La venta seleccionada se marcará como cancelada y sus productos regresarán al inventario.</p>
           <Field label="Motivo de cancelación">
             <input autoFocus className={inputCls} value={reason} onChange={e => setReason(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') confirmCancel(); }} />
           </Field>
-          {err && <div className="mt-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[13px] font-bold text-[#B91C1C]">{err}</div>}
+          {err && <div className="mt-3 rounded-lg bg-error-muted px-3 py-2 text-[13px] font-bold text-status-error">{err}</div>}
           <div className="mt-5 flex justify-end gap-2">
             <Btn variant="secondary" onClick={() => setCancelOpen(false)}>Volver</Btn>
             <Btn variant="danger" onClick={confirmCancel}>Cancelar venta</Btn>
